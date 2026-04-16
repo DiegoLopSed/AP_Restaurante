@@ -50,6 +50,17 @@ if (!function_exists('env_required')) {
     }
 }
 
+/**
+ * Zona horaria de México (u otra): afecta date(), hora_entrada, cortes de caja, etc.
+ * Valores típicos: America/Mexico_City, America/Cancun, America/Tijuana
+ */
+$appTimezone = env_value('APP_TIMEZONE', 'America/Mexico_City');
+if ($appTimezone !== null && $appTimezone !== '') {
+    date_default_timezone_set($appTimezone);
+} else {
+    date_default_timezone_set('America/Mexico_City');
+}
+
 if (!class_exists('Database')) {
     class Database {
         private static $instance = null;
@@ -92,10 +103,22 @@ if (!class_exists('Database')) {
                     PDO::ATTR_ERRMODE            => PDO::ERRMODE_EXCEPTION,
                     PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
                     PDO::ATTR_EMULATE_PREPARES   => false,
-                    PDO::MYSQL_ATTR_INIT_COMMAND => "SET NAMES " . $cfg['charset']
                 ];
                 
                 $this->connection = new PDO($dsn, $cfg['user'], $cfg['pass'], $options);
+
+                // Sesión MySQL al mismo offset que PHP (NOW(), CURRENT_TIMESTAMP en triggers)
+                $tzName = env_value('APP_TIMEZONE', 'America/Mexico_City');
+                if ($tzName !== null && $tzName !== '') {
+                    try {
+                        $dtz = new \DateTimeZone($tzName);
+                        $dtNow = new \DateTime('now', $dtz);
+                        $offset = $dtNow->format('P');
+                        $this->connection->exec('SET time_zone = ' . $this->connection->quote($offset));
+                    } catch (\Throwable $e) {
+                        // Si falla (p. ej. zona inválida), se siguen usando solo las fechas generadas en PHP
+                    }
+                }
             } catch (PDOException $e) {
                 // En lugar de die(), lanzar una excepción que pueda ser capturada
                 throw new \Exception("Error de conexión a la base de datos: " . $e->getMessage());
