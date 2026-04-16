@@ -7,6 +7,20 @@
 namespace App\Services;
 
 class ImpresoraTermicaEscPos {
+    private static function nombreRepartidor(array $pedido): string {
+        $nombre = trim((string)($pedido['nombre_repartidor'] ?? ''));
+        return $nombre !== '' ? $nombre : '—';
+    }
+
+    private static function tipoEntrega(array $pedido): string {
+        $idRep = (int)($pedido['id_colaborador_repartidor'] ?? 0);
+        if ($idRep <= 0) {
+            return 'Pick up';
+        }
+        $costoEnvio = (float)($pedido['costo_envio'] ?? 0);
+        return 'Envio domicilio $' . number_format($costoEnvio, 2, '.', '');
+    }
+
     /**
      * Conecta por TCP y escribe bytes en crudo (RAW / JetDirect).
      *
@@ -66,14 +80,19 @@ class ImpresoraTermicaEscPos {
         array $lineas,
         string $nombreMesero,
         string $nombreLocal,
-        int $anchoCaracteres = 42
+        int $anchoCaracteres = 42,
+        int $lineasAntesDeCorte = 6
     ): string {
         $w = max(32, min(48, $anchoCaracteres));
+        $lineasFinales = max(3, min(12, $lineasAntesDeCorte));
         $local = self::textoParaImpresora($nombreLocal !== '' ? $nombreLocal : 'Restaurante');
         $mesero = self::textoParaImpresora(trim($nombreMesero));
         $cliente = self::textoParaImpresora((string)($pedido['nombre_cliente'] ?? ''));
         $idPedido = (int)($pedido['id_pedido'] ?? 0);
         $total = (float)($pedido['total'] ?? 0);
+        $tipoEntrega = self::textoParaImpresora(self::tipoEntrega($pedido));
+        $repartidor = self::textoParaImpresora(self::nombreRepartidor($pedido));
+        $notas = self::textoParaImpresora(trim((string)($pedido['notas'] ?? '')));
 
         $pago = trim((string)($pedido['metodo_pago_nombre'] ?? ''));
         if ($pago === '') {
@@ -93,9 +112,16 @@ class ImpresoraTermicaEscPos {
         $buf .= 'Pedido #' . $idPedido . "\n";
         $buf .= $cliente !== '' ? ($cliente . "\n") : '';
         $buf .= $mesero !== '' ? ('Mesero: ' . $mesero . "\n") : '';
+        $buf .= 'Entrega: ' . $tipoEntrega . "\n";
+        $buf .= 'Repartidor: ' . $repartidor . "\n";
         $buf .= 'Pago: ' . $pago . "\n";
         $buf .= date('d/m/Y H:i') . "\n";
         $buf .= str_repeat('-', $w) . "\n";
+        if ($notas !== '') {
+            $buf .= "NOTAS\n";
+            $buf .= $notas . "\n";
+            $buf .= str_repeat('-', $w) . "\n";
+        }
 
         if (count($lineas) === 0) {
             $buf .= "(Sin productos en comanda)\n";
@@ -112,7 +138,7 @@ class ImpresoraTermicaEscPos {
         $buf .= str_repeat('-', $w) . "\n";
         $totalStr = '$' . number_format($total, 2, '.', '');
         $buf .= str_pad('TOTAL', $w - strlen($totalStr), ' ', STR_PAD_LEFT) . $totalStr . "\n";
-        $buf .= "\n\n\n";
+        $buf .= str_repeat("\n", $lineasFinales);
         // Corte parcial (común en Epson/compatibles). Si tu modelo no corta, ignora o quita esta línea.
         $buf .= "\x1D\x56\x00";
 
