@@ -53,6 +53,11 @@ class PedidoController {
         return $col->getById($id);
     }
 
+    private function esManager(array $colab): bool {
+        $pos = strtolower((string)($colab['posicion'] ?? ''));
+        return strpos($pos, 'gerente') !== false || strpos($pos, 'admin') !== false;
+    }
+
     public function handleRequest() {
         if (ob_get_level()) {
             ob_clean();
@@ -151,6 +156,33 @@ class PedidoController {
         $accion = isset($input['accion']) ? trim((string)$input['accion']) : '';
         if ($accion === 'finalizar') {
             $result = $this->model->finalizar($idPedido);
+            $this->jsonResponse($result);
+            return;
+        }
+        if ($accion === 'envio') {
+            $payload = array_merge($input, ['id_pedido' => $idPedido]);
+            $result = $this->model->updateDatosEnvio($payload);
+            $this->jsonResponse($result);
+            return;
+        }
+        if ($accion === 'envio_finalizado') {
+            $colab = $this->colaboradorDesdeToken();
+            if (!$colab) {
+                $this->jsonResponse([
+                    'success' => false,
+                    'message' => 'No autorizado. Inicia sesión como colaborador.',
+                ], 401);
+                return;
+            }
+            if (!$this->esManager($colab)) {
+                $this->jsonResponse([
+                    'success' => false,
+                    'message' => 'Solo gerentes pueden corregir envío en pedidos finalizados.',
+                ], 403);
+                return;
+            }
+            $payload = array_merge($input, ['id_pedido' => $idPedido]);
+            $result = $this->model->updateDatosEnvioPedidoFinalizado($payload);
             $this->jsonResponse($result);
             return;
         }

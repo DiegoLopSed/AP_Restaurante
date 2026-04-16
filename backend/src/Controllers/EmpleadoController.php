@@ -95,7 +95,7 @@ class EmpleadoController {
         if ($id) {
             // Obtener un colaborador específico
             $stmt = $db->prepare(
-                "SELECT id_colaborador, nombre, apellido, correo, telefono, posicion, created_at, updated_at
+                "SELECT id_colaborador, nombre, apellido, correo, telefono, posicion, es_repartidor, created_at, updated_at
                  FROM colaboradores 
                  WHERE id_colaborador = ?"
             );
@@ -117,7 +117,7 @@ class EmpleadoController {
         } else {
             // Obtener todos los colaboradores
             $stmt = $db->query(
-                "SELECT id_colaborador, nombre, apellido, correo, telefono, posicion, created_at, updated_at
+                "SELECT id_colaborador, nombre, apellido, correo, telefono, posicion, es_repartidor, created_at, updated_at
                  FROM colaboradores 
                  ORDER BY nombre ASC, apellido ASC"
             );
@@ -153,7 +153,11 @@ class EmpleadoController {
             $correo = strtolower(trim($input['email'] ?? ''));
             $telefono = trim($input['telefono'] ?? '');
             $posicion = trim($input['cargo'] ?? $input['posicion'] ?? '');
-            
+            $esRepartidor = !empty($input['es_repartidor']) ? 1 : 0;
+            if ($esRepartidor === 0 && stripos($posicion, 'repartidor') !== false) {
+                $esRepartidor = 1;
+            }
+
             // Verificar si el correo ya existe
             $stmt = $db->prepare("SELECT id_colaborador FROM colaboradores WHERE correo = ?");
             $stmt->execute([$correo]);
@@ -207,8 +211,8 @@ class EmpleadoController {
             
             // Crear colaborador (solo la contraseña tiene hash, RFC y CURP se guardan directamente)
             $stmt = $db->prepare(
-                "INSERT INTO colaboradores (nombre, apellido, rfc, curp, correo, telefono, pass, posicion)
-                 VALUES (?, ?, ?, ?, ?, ?, ?, ?)"
+                "INSERT INTO colaboradores (nombre, apellido, rfc, curp, correo, telefono, pass, posicion, es_repartidor)
+                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)"
             );
             
             $stmt->execute([
@@ -219,7 +223,8 @@ class EmpleadoController {
                 $correo,
                 $telefono,
                 $passwordHash,
-                $posicion
+                $posicion,
+                $esRepartidor,
             ]);
             
             $idColaborador = $db->lastInsertId();
@@ -279,11 +284,17 @@ class EmpleadoController {
 
         // Obtener posición (puede venir como 'cargo' o 'posicion')
         $posicion = trim($input['cargo'] ?? $input['posicion'] ?? '');
+        $esRepartidor = array_key_exists('es_repartidor', $input)
+            ? (!empty($input['es_repartidor']) ? 1 : 0)
+            : null;
+        if ($esRepartidor === null) {
+            $esRepartidor = stripos($posicion, 'repartidor') !== false ? 1 : 0;
+        }
 
         // Actualizar colaborador
         $stmt = $db->prepare(
             "UPDATE colaboradores
-             SET nombre = ?, apellido = ?, telefono = ?, correo = ?, posicion = ?
+             SET nombre = ?, apellido = ?, telefono = ?, correo = ?, posicion = ?, es_repartidor = ?
              WHERE id_colaborador = ?"
         );
 
@@ -293,6 +304,7 @@ class EmpleadoController {
             trim($input['telefono']),
             strtolower(trim($input['email'])),
             $posicion,
+            $esRepartidor,
             $id
         ]);
 

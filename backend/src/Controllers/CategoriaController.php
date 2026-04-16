@@ -111,7 +111,8 @@ class CategoriaController {
                 'data' => $categoria
             ]);
         } else {
-            $categorias = $this->model->getAll();
+            $tipo = isset($_GET['tipo']) ? trim((string) $_GET['tipo']) : '';
+            $categorias = $tipo !== '' ? $this->model->getAll($tipo) : $this->model->getAll();
 
             $this->jsonResponse([
                 'success' => true,

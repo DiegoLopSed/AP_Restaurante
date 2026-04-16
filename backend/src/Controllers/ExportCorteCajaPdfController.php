@@ -119,6 +119,26 @@ class ExportCorteCajaPdfController {
 
             $nombreLocal = env_value('NOMBRE_TICKET_RESTAURANTE', 'Restaurante') ?? 'Restaurante';
 
+            $porRepRows = $reporte['por_repartidor'] ?? [];
+            $htmlPorRep = '';
+            if (is_array($porRepRows) && count($porRepRows) > 0) {
+                $htmlPorRep .= '<h2 style="font-size:14px;margin:16px 0 8px">Por repartidor (pedidos con cargo de envío)</h2>';
+                $htmlPorRep .= '<table style="width:100%;border-collapse:collapse;font-size:11px;margin-bottom:14px">';
+                $htmlPorRep .= '<thead><tr>'
+                    . '<th style="text-align:left;border:1px solid #ddd;padding:6px">Repartidor</th>'
+                    . '<th style="text-align:right;border:1px solid #ddd;padding:6px"># Pedidos</th>'
+                    . '<th style="text-align:right;border:1px solid #ddd;padding:6px">Total envío</th>'
+                    . '</tr></thead><tbody>';
+                foreach ($porRepRows as $pr) {
+                    $htmlPorRep .= '<tr>'
+                        . '<td style="border:1px solid #ddd;padding:6px">' . $this->esc($pr['nombre_repartidor'] ?? '') . '</td>'
+                        . '<td style="text-align:right;border:1px solid #ddd;padding:6px">' . $this->esc((string)(int)($pr['num_pedidos'] ?? ($pr['num_envios'] ?? 0))) . '</td>'
+                        . '<td style="text-align:right;border:1px solid #ddd;padding:6px;font-weight:700">$' . $this->esc(number_format((float)($pr['total_envio'] ?? 0), 2, '.', '')) . '</td>'
+                        . '</tr>';
+                }
+                $htmlPorRep .= '</tbody></table>';
+            }
+
             $htmlPedidos = '';
             foreach ($pedidos as $p) {
                 $lineas = $p['lineas'] ?? [];
@@ -168,7 +188,7 @@ class ExportCorteCajaPdfController {
     .header h1 { font-size: 18px; margin: 0; }
     .header .sub { color:#444; font-size: 13px; margin-top: 6px; }
     .summary { width:100%; border:1px solid #ddd; border-radius:8px; padding:10px; margin-bottom: 14px; }
-    .summaryGrid { display:grid; grid-template-columns: repeat(3, 1fr); gap:8px; }
+    .summaryGrid { display:grid; grid-template-columns: repeat(4, 1fr); gap:8px; }
     .sumItem { border:1px solid #eee; border-radius:6px; padding:10px; }
     .sumItem .k { color:#666; font-size: 12px; }
     .sumItem .v { font-weight:700; margin-top:4px; }
@@ -191,13 +211,22 @@ class ExportCorteCajaPdfController {
   <div class="summary">
     <div class="summaryGrid">
       <div class="sumItem"><div class="k">Pedidos</div><div class="v">' . $this->esc((int)($resumen['num_pedidos'] ?? 0)) . '</div></div>
+      <div class="sumItem"><div class="k">Makis vendidos (uds.)</div><div class="v">' . $this->esc((int)($resumen['total_unidades_makis'] ?? 0)) . '</div></div>
+      <div class="sumItem"><div class="k">Postres vendidos (uds.)</div><div class="v">' . $this->esc((int)($resumen['total_unidades_postres'] ?? 0)) . '</div></div>
+      <div class="sumItem"><div class="k">Productos con res/pollo (uds.)</div><div class="v">' . $this->esc((int)($resumen['total_unidades_res_pollo_doble'] ?? 0)) . '</div></div>
+      <div class="sumItem"><div class="k">…solo Res (uds.)</div><div class="v">' . $this->esc((int)($resumen['total_unidades_res'] ?? 0)) . '</div></div>
+      <div class="sumItem"><div class="k">…solo Pollo (uds.)</div><div class="v">' . $this->esc((int)($resumen['total_unidades_pollo'] ?? 0)) . '</div></div>
       <div class="sumItem"><div class="k">Total ventas</div><div class="v">$' . $this->esc(number_format((float)($resumen['total_ventas'] ?? 0), 2, '.', '')) . '</div></div>
       <div class="sumItem"><div class="k">Efectivo</div><div class="v">$' . $this->esc(number_format((float)($resumen['total_efectivo'] ?? 0), 2, '.', '')) . '</div></div>
       <div class="sumItem"><div class="k">Tarjeta</div><div class="v">$' . $this->esc(number_format((float)($resumen['total_tarjeta'] ?? 0), 2, '.', '')) . '</div></div>
-      <div class="sumItem"><div class="k">Total pedidos</div><div class="v">' . $this->esc((int)($resumen['num_pedidos'] ?? 0)) . '</div></div>
+      <div class="sumItem"><div class="k">Transferencias</div><div class="v">$' . $this->esc(number_format((float)($resumen['total_transferencia'] ?? 0), 2, '.', '')) . '</div></div>
+      <div class="sumItem"><div class="k">Cargo envíos</div><div class="v">$' . $this->esc(number_format((float)($resumen['total_costo_envio'] ?? 0), 2, '.', '')) . '</div></div>
+      <div class="sumItem"><div class="k">Neto (ventas − envíos − tarjeta − transf.)</div><div class="v">$' . $this->esc(number_format((float)($resumen['total_neto'] ?? 0), 2, '.', '')) . '</div></div>
       <div class="sumItem"><div class="k">Generado</div><div class="v">' . $this->esc(date('d/m/Y H:i')) . '</div></div>
     </div>
   </div>
+
+  ' . $htmlPorRep . '
 
   <div class="content">
     ' . $htmlPedidos . '

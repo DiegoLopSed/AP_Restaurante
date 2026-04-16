@@ -119,30 +119,64 @@ class RegistroController {
     }
 
     /**
+     * Valores generados internamente cuando RFC/CURP no se capturan (no son RFC/CURP reales).
+     */
+    private function esRfcMarcadorInterno($rfc) {
+        return is_string($rfc) && preg_match('/^X[A-F0-9]{12}$/', $rfc) === 1;
+    }
+
+    private function esCurpMarcadorInterno($curp) {
+        return is_string($curp) && preg_match('/^PEND[A-F0-9]{14}$/', $curp) === 1;
+    }
+
+    /**
+     * Genera un RFC único de marcador (cuando el usuario no lo proporciona).
+     */
+    private function generarRfcMarcadorUnico(\PDO $db) {
+        for ($i = 0; $i < 25; $i++) {
+            $candidate = 'X' . strtoupper(substr(bin2hex(random_bytes(6)), 0, 12));
+            $stmt = $db->prepare("SELECT 1 FROM colaboradores WHERE rfc = ?");
+            $stmt->execute([$candidate]);
+            if (!$stmt->fetch()) {
+                return $candidate;
+            }
+        }
+        throw new \Exception('No se pudo generar un RFC único');
+    }
+
+    /**
+     * Genera un CURP único de marcador (cuando el usuario no lo proporciona).
+     */
+    private function generarCurpMarcadorUnico(\PDO $db) {
+        for ($i = 0; $i < 25; $i++) {
+            $candidate = 'PEND' . strtoupper(substr(bin2hex(random_bytes(7)), 0, 14));
+            $stmt = $db->prepare("SELECT 1 FROM colaboradores WHERE curp = ?");
+            $stmt->execute([$candidate]);
+            if (!$stmt->fetch()) {
+                return $candidate;
+            }
+        }
+        throw new \Exception('No se pudo generar un CURP único');
+    }
+
+    /**
      * Manejar PUT: actualizar colaborador
      */
     private function handlePut($idColaborador, $input) {
         $nombre = trim($input['nombre'] ?? '');
         $apellido = trim($input['apellido'] ?? '');
-        $rfc = trim($input['rfc'] ?? '');
-        $curp = trim($input['curp'] ?? '');
+        $rfcInput = trim($input['rfc'] ?? '');
+        $curpInput = trim($input['curp'] ?? '');
         $correo = trim($input['correo'] ?? '');
         $telefono = trim($input['telefono'] ?? '');
         $posicion = trim($input['posicion'] ?? '');
         $contrasena = $input['contrasena'] ?? '';
 
-        if (empty($nombre) || empty($apellido) || empty($rfc) || empty($curp) ||
-            empty($correo) || empty($telefono) || empty($posicion)) {
-            throw new \Exception("Nombre, apellido, RFC, CURP, correo, teléfono y posición son requeridos");
+        if (empty($nombre) || empty($apellido) || empty($correo) || empty($telefono) || empty($posicion)) {
+            throw new \Exception("Nombre, apellido, correo, teléfono y posición son requeridos");
         }
         if (!filter_var($correo, FILTER_VALIDATE_EMAIL)) {
             throw new \Exception("Correo electrónico inválido");
-        }
-        if (strlen($rfc) < 12 || strlen($rfc) > 13 || !preg_match('/^[A-ZÑ&]{3,4}[0-9]{6}[A-Z0-9]{3}$/i', $rfc)) {
-            throw new \Exception("RFC inválido");
-        }
-        if (strlen($curp) !== 18 || !preg_match('/^[A-Z]{4}[0-9]{6}[HM][A-Z]{5}[0-9A-Z][0-9]$/i', $curp)) {
-            throw new \Exception("CURP inválido");
         }
         if (strlen($telefono) < 10 || strlen($telefono) > 15 || !preg_match('/^[0-9]{10,15}$/', $telefono)) {
             throw new \Exception("Teléfono inválido");
@@ -153,12 +187,30 @@ class RegistroController {
 
         $db = getDB();
 
-        // Verificar que existe
-        $stmt = $db->prepare("SELECT id_colaborador FROM colaboradores WHERE id_colaborador = ?");
+        $stmt = $db->prepare(
+            "SELECT id_colaborador, rfc, curp FROM colaboradores WHERE id_colaborador = ?"
+        );
         $stmt->execute([$idColaborador]);
-        if (!$stmt->fetch()) {
+        $actual = $stmt->fetch(\PDO::FETCH_ASSOC);
+        if (!$actual) {
             $this->jsonResponse(['success' => false, 'message' => 'Usuario no encontrado'], 404);
             return;
+        }
+
+        $rfc = $rfcInput !== '' ? strtoupper($rfcInput) : $actual['rfc'];
+        $curp = $curpInput !== '' ? strtoupper($curpInput) : $actual['curp'];
+
+        if ($rfcInput !== '') {
+            if (!$this->esRfcMarcadorInterno($rfc) &&
+                (strlen($rfc) < 12 || strlen($rfc) > 13 || !preg_match('/^[A-ZÑ&]{3,4}[0-9]{6}[A-Z0-9]{3}$/i', $rfc))) {
+                throw new \Exception("RFC inválido");
+            }
+        }
+        if ($curpInput !== '') {
+            if (!$this->esCurpMarcadorInterno($curp) &&
+                (strlen($curp) !== 18 || !preg_match('/^[A-Z]{4}[0-9]{6}[HM][A-Z]{5}[0-9A-Z][0-9]$/i', $curp))) {
+                throw new \Exception("CURP inválido");
+            }
         }
 
         // Verificar correo único (excluyendo el actual)
@@ -167,15 +219,19 @@ class RegistroController {
         if ($stmt->fetch()) {
             throw new \Exception("El correo electrónico ya está en uso");
         }
-        $stmt = $db->prepare("SELECT id_colaborador FROM colaboradores WHERE rfc = ? AND id_colaborador != ?");
-        $stmt->execute([strtoupper($rfc), $idColaborador]);
-        if ($stmt->fetch()) {
-            throw new \Exception("El RFC ya está en uso");
+        if ($rfc !== $actual['rfc']) {
+            $stmt = $db->prepare("SELECT id_colaborador FROM colaboradores WHERE rfc = ? AND id_colaborador != ?");
+            $stmt->execute([$rfc, $idColaborador]);
+            if ($stmt->fetch()) {
+                throw new \Exception("El RFC ya está en uso");
+            }
         }
-        $stmt = $db->prepare("SELECT id_colaborador FROM colaboradores WHERE curp = ? AND id_colaborador != ?");
-        $stmt->execute([strtoupper($curp), $idColaborador]);
-        if ($stmt->fetch()) {
-            throw new \Exception("El CURP ya está en uso");
+        if ($curp !== $actual['curp']) {
+            $stmt = $db->prepare("SELECT id_colaborador FROM colaboradores WHERE curp = ? AND id_colaborador != ?");
+            $stmt->execute([$curp, $idColaborador]);
+            if ($stmt->fetch()) {
+                throw new \Exception("El CURP ya está en uso");
+            }
         }
 
         if ($contrasena !== '') {
@@ -185,7 +241,7 @@ class RegistroController {
                  WHERE id_colaborador=?"
             );
             $stmt->execute([
-                $nombre, $apellido, strtoupper($rfc), strtoupper($curp), strtolower($correo),
+                $nombre, $apellido, $rfc, $curp, strtolower($correo),
                 $telefono, $passwordHash, $posicion, $idColaborador
             ]);
         } else {
@@ -194,7 +250,7 @@ class RegistroController {
                  WHERE id_colaborador=?"
             );
             $stmt->execute([
-                $nombre, $apellido, strtoupper($rfc), strtoupper($curp), strtolower($correo),
+                $nombre, $apellido, $rfc, $curp, strtolower($correo),
                 $telefono, $posicion, $idColaborador
             ]);
         }
@@ -238,10 +294,10 @@ class RegistroController {
         $contrasena = $input['contrasena'] ?? '';
         $posicion = trim($input['posicion'] ?? '');
 
-        // Validar campos requeridos
-        if (empty($nombre) || empty($apellido) || empty($rfc) || empty($curp) || 
+        // Validar campos requeridos (RFC y CURP son opcionales)
+        if (empty($nombre) || empty($apellido) ||
             empty($correo) || empty($telefono) || empty($contrasena) || empty($posicion)) {
-            throw new \Exception("Todos los campos son requeridos");
+            throw new \Exception("Nombre, apellido, correo, teléfono, contraseña y posición son requeridos");
         }
 
         // Validar formato de correo
@@ -249,14 +305,20 @@ class RegistroController {
             throw new \Exception("Correo electrónico inválido");
         }
 
-        // Validar RFC (formato mexicano: 13 caracteres alfanuméricos)
-        if (strlen($rfc) < 12 || strlen($rfc) > 13 || !preg_match('/^[A-ZÑ&]{3,4}[0-9]{6}[A-Z0-9]{3}$/i', $rfc)) {
-            throw new \Exception("RFC inválido. Debe tener entre 12 y 13 caracteres alfanuméricos");
+        if ($rfc !== '') {
+            $rfc = strtoupper($rfc);
+            if (!$this->esRfcMarcadorInterno($rfc) &&
+                (strlen($rfc) < 12 || strlen($rfc) > 13 || !preg_match('/^[A-ZÑ&]{3,4}[0-9]{6}[A-Z0-9]{3}$/i', $rfc))) {
+                throw new \Exception("RFC inválido. Debe tener entre 12 y 13 caracteres alfanuméricos");
+            }
         }
 
-        // Validar CURP (18 caracteres alfanuméricos)
-        if (strlen($curp) !== 18 || !preg_match('/^[A-Z]{4}[0-9]{6}[HM][A-Z]{5}[0-9A-Z][0-9]$/i', $curp)) {
-            throw new \Exception("CURP inválido. Debe tener exactamente 18 caracteres");
+        if ($curp !== '') {
+            $curp = strtoupper($curp);
+            if (!$this->esCurpMarcadorInterno($curp) &&
+                (strlen($curp) !== 18 || !preg_match('/^[A-Z]{4}[0-9]{6}[HM][A-Z]{5}[0-9A-Z][0-9]$/i', $curp))) {
+                throw new \Exception("CURP inválido. Debe tener exactamente 18 caracteres");
+            }
         }
 
         // Validar teléfono (10 dígitos para México)
@@ -277,6 +339,13 @@ class RegistroController {
 
         $db = getDB();
 
+        if ($rfc === '') {
+            $rfc = $this->generarRfcMarcadorUnico($db);
+        }
+        if ($curp === '') {
+            $curp = $this->generarCurpMarcadorUnico($db);
+        }
+
         // Verificar si el correo ya existe
         $stmt = $db->prepare("SELECT id_colaborador FROM colaboradores WHERE correo = ?");
         $stmt->execute([$correo]);
@@ -286,14 +355,14 @@ class RegistroController {
 
         // Verificar si el RFC ya existe
         $stmt = $db->prepare("SELECT id_colaborador FROM colaboradores WHERE rfc = ?");
-        $stmt->execute([strtoupper($rfc)]);
+        $stmt->execute([$rfc]);
         if ($stmt->fetch()) {
             throw new \Exception("El RFC ya está registrado");
         }
 
         // Verificar si el CURP ya existe
         $stmt = $db->prepare("SELECT id_colaborador FROM colaboradores WHERE curp = ?");
-        $stmt->execute([strtoupper($curp)]);
+        $stmt->execute([$curp]);
         if ($stmt->fetch()) {
             throw new \Exception("El CURP ya está registrado");
         }
@@ -307,8 +376,8 @@ class RegistroController {
         $stmt->execute([
             $nombre,
             $apellido,
-            strtoupper($rfc),
-            strtoupper($curp),
+            $rfc,
+            $curp,
             strtolower($correo),
             $telefono,
             $passwordHash,

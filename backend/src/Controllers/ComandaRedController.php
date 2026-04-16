@@ -137,13 +137,15 @@ class ComandaRedController {
             $port = (int)env_value('THERMAL_PRINTER_PORT', '9100');
             $timeout = (float)env_value('THERMAL_PRINTER_TIMEOUT', '8');
             $ancho = (int)env_value('THERMAL_PRINTER_ANCHO', '42');
+            $lineasAntesDeCorte = (int)env_value('THERMAL_PRINTER_FEED_LINES', '6');
 
             $payload = \App\Services\ImpresoraTermicaEscPos::construirComanda(
                 $pedido,
                 $lineas,
                 $nombreMesero,
                 $nombreLocal,
-                $ancho
+                $ancho,
+                $lineasAntesDeCorte
             );
 
             \App\Services\ImpresoraTermicaEscPos::enviarBytes(trim($host), $port, $timeout, $payload);

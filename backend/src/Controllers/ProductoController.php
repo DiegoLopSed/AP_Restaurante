@@ -28,7 +28,7 @@ class ProductoController {
 
         header('Content-Type: application/json; charset=utf-8');
         header('Access-Control-Allow-Origin: *');
-        header('Access-Control-Allow-Methods: GET, POST, OPTIONS');
+        header('Access-Control-Allow-Methods: GET, POST, PUT, OPTIONS');
         header('Access-Control-Allow-Headers: Content-Type');
 
         if ($method === 'OPTIONS') {
@@ -40,7 +40,7 @@ class ProductoController {
             $id = isset($_GET['id']) ? (int)$_GET['id'] : null;
 
             $input = null;
-            if ($method === 'POST') {
+            if ($method === 'POST' || $method === 'PUT') {
                 $input = json_decode(file_get_contents('php://input'), true);
                 if (json_last_error() !== JSON_ERROR_NONE) {
                     throw new \Exception("JSON inválido: " . json_last_error_msg());
@@ -54,6 +54,10 @@ class ProductoController {
 
                 case 'POST':
                     $this->handlePost($input);
+                    break;
+
+                case 'PUT':
+                    $this->handlePut($input);
                     break;
 
                 default:
@@ -86,13 +90,24 @@ class ProductoController {
                     'message' => 'Producto no encontrado'
                 ], 404);
             }
-        } else {
-            $result = $this->model->getAll();
+            return;
+        }
+
+        $random = isset($_GET['random']) ? (int)$_GET['random'] : 0;
+        if ($random > 0) {
+            $result = $this->model->getRandomActive($random);
             $this->jsonResponse([
                 'success' => true,
                 'data' => $result
             ]);
+            return;
         }
+
+        $result = $this->model->getAll();
+        $this->jsonResponse([
+            'success' => true,
+            'data' => $result
+        ]);
     }
 
     private function handlePost($input) {
@@ -102,6 +117,23 @@ class ProductoController {
 
         $result = $this->model->createWithInsumos($input);
         $this->jsonResponse($result, 201);
+    }
+
+    /**
+     * Actualizar datos básicos de un producto (nombre, precio, imagen_url, estatus)
+     */
+    private function handlePut($input) {
+        if (!$input || !isset($input['id_producto'])) {
+            throw new \Exception("id_producto es requerido para actualizar");
+        }
+        if (array_key_exists('insumos', $input)) {
+            $result = $this->model->updateWithInsumos($input);
+            $this->jsonResponse($result, 200);
+            return;
+        }
+
+        $result = $this->model->updateBasic($input);
+        $this->jsonResponse($result, 200);
     }
 
     private function jsonResponse($data, $statusCode = 200) {
