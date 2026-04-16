@@ -37,7 +37,17 @@ class PedidoProducto {
         $stmtTotal->bindValue(':id_pedido', $idPedido, \PDO::PARAM_INT);
         $stmtTotal->execute();
         $rowTotal = $stmtTotal->fetch();
-        $nuevoTotal = (float)($rowTotal['total'] ?? 0);
+        $sumaLineas = (float)($rowTotal['total'] ?? 0);
+
+        $stmtEnvio = $this->db->prepare(
+            'SELECT COALESCE(costo_envio, 0) AS costo_envio FROM pedido WHERE id_pedido = :id_pedido'
+        );
+        $stmtEnvio->bindValue(':id_pedido', $idPedido, \PDO::PARAM_INT);
+        $stmtEnvio->execute();
+        $rowEnvio = $stmtEnvio->fetch();
+        $costoEnvio = (float)($rowEnvio['costo_envio'] ?? 0);
+
+        $nuevoTotal = $sumaLineas + $costoEnvio;
 
         $stmtUpdatePedido = $this->db->prepare('UPDATE pedido SET total = :total WHERE id_pedido = :id_pedido');
         $stmtUpdatePedido->bindValue(':total', $nuevoTotal);
@@ -45,6 +55,13 @@ class PedidoProducto {
         $stmtUpdatePedido->execute();
 
         return $nuevoTotal;
+    }
+
+    /**
+     * Recalcula total = suma líneas + costo_envio (útil tras cambiar envío desde Pedido).
+     */
+    public function refrescarTotalPedido(int $idPedido): float {
+        return $this->recalcularTotalPedido($idPedido);
     }
 
     /**

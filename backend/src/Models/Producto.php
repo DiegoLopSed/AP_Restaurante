@@ -32,6 +32,25 @@ class Producto {
     }
 
     /**
+     * Productos activos en orden aleatorio (p. ej. destacados en home).
+     */
+    public function getRandomActive(int $limit = 3): array {
+        $limit = max(1, min(50, $limit));
+        try {
+            $sql = "SELECT p.*, c.nombre AS categoria_nombre
+                    FROM productos p
+                    INNER JOIN categoria c ON p.id_categoria = c.id_categoria
+                    WHERE p.estatus = 1
+                    ORDER BY RAND()
+                    LIMIT " . $limit;
+            $stmt = $this->db->query($sql);
+            return $stmt->fetchAll();
+        } catch (\PDOException $e) {
+            throw new \Exception("Error al obtener productos aleatorios: " . $e->getMessage());
+        }
+    }
+
+    /**
      * Obtener un producto por ID
      */
     public function getById(int $id): ?array {
@@ -66,6 +85,7 @@ class Producto {
 
             // Obtener lista de ingredientes del producto
             $sqlIngredientes = "SELECT pi.id_ingrediente,
+                                       ins.id_insumo,
                                        pi.cantidad,
                                        pi.unidad_medida,
                                        ing.nombre AS ingrediente_nombre,
@@ -83,6 +103,276 @@ class Producto {
             return $row;
         } catch (\PDOException $e) {
             throw new \Exception("Error al obtener producto: " . $e->getMessage());
+        }
+    }
+
+    /**
+     * Actualizar datos básicos de un producto (nombre, precio, imagen_url, estatus)
+     *
+     * Estructura esperada de $data:
+     * - id_producto (int, requerido)
+     * - nombre (string, opcional)
+     * - precio (float, opcional)
+     * - imagen_url (string|null, opcional)
+     * - estatus (int, opcional)
+     */
+    public function updateBasic(array $data): array {
+        $idProducto = (int)($data['id_producto'] ?? 0);
+        if ($idProducto <= 0) {
+            throw new \Exception("id_producto inválido");
+        }
+
+        $fields = [];
+        $params = [':id_producto' => $idProducto];
+
+        if (array_key_exists('nombre', $data)) {
+            $nombre = trim((string)$data['nombre']);
+            if ($nombre === '' || strlen($nombre) < 2) {
+                throw new \Exception("El nombre es requerido y debe tener al menos 2 caracteres");
+            }
+            if (strlen($nombre) > 255) {
+                $nombre = substr($nombre, 0, 255);
+            }
+            $fields[] = 'nombre = :nombre';
+            $params[':nombre'] = $nombre;
+        }
+
+        if (array_key_exists('precio', $data)) {
+            $precio = isset($data['precio']) ? (float)$data['precio'] : 0.0;
+            if ($precio <= 0) {
+                throw new \Exception("El precio debe ser mayor a 0");
+            }
+            $fields[] = 'precio = :precio';
+            $params[':precio'] = $precio;
+        }
+
+        if (array_key_exists('imagen_url', $data)) {
+            $imagenUrl = $data['imagen_url'];
+            if ($imagenUrl !== null) {
+                $imagenUrl = trim((string)$imagenUrl);
+                if (strlen($imagenUrl) > 500) {
+                    $imagenUrl = substr($imagenUrl, 0, 500);
+                }
+            }
+            $fields[] = 'imagen_url = :imagen_url';
+            $params[':imagen_url'] = $imagenUrl;
+        }
+
+        if (array_key_exists('estatus', $data)) {
+            $estatus = (int)$data['estatus'];
+            $fields[] = 'estatus = :estatus';
+            $params[':estatus'] = $estatus;
+        }
+
+        if (empty($fields)) {
+            throw new \Exception("No se proporcionaron campos para actualizar");
+        }
+
+        try {
+            $sql = "UPDATE productos
+                    SET " . implode(', ', $fields) . "
+                    WHERE id_producto = :id_producto";
+            $stmt = $this->db->prepare($sql);
+            foreach ($params as $key => $value) {
+                $stmt->bindValue($key, $value);
+            }
+            $stmt->execute();
+
+            return [
+                'success' => true,
+                'message' => 'Producto actualizado correctamente',
+            ];
+        } catch (\PDOException $e) {
+            throw new \Exception("Error al actualizar producto: " . $e->getMessage());
+        }
+    }
+
+    /**
+     * Actualiza insumos/ingredientes (cantidades y unidad) de un producto.
+     * También puede actualizar campos básicos si vienen en el payload.
+     *
+     * Espera:
+     * - id_producto (int, requerido)
+     * - insumos: [{ id_insumo:int, cantidad:float, unidad_medida?:string|null }, ...] (requerido, >=1)
+     * - (opcionales) nombre, precio, imagen_url, estatus, descripcion, id_categoria
+     */
+    public function updateWithInsumos(array $data): array {
+        $idProducto = (int)($data['id_producto'] ?? 0);
+        if ($idProducto <= 0) {
+            throw new \Exception("id_producto inválido");
+        }
+
+        $insumos = isset($data['insumos']) && is_array($data['insumos']) ? $data['insumos'] : [];
+        if (count($insumos) === 0) {
+            throw new \Exception('Debe proporcionar al menos un insumo');
+        }
+
+        try {
+            $this->db->beginTransaction();
+
+            // 1) Obtener id_lista del producto; si no existe, crear lista y asignarla.
+            $stmtGet = $this->db->prepare('SELECT id_lista FROM productos WHERE id_producto = :id_producto LIMIT 1');
+            $stmtGet->bindValue(':id_producto', $idProducto, \PDO::PARAM_INT);
+            $stmtGet->execute();
+            $row = $stmtGet->fetch();
+            if (!$row) {
+                throw new \Exception('Producto no encontrado');
+            }
+            $idLista = isset($row['id_lista']) ? (int)$row['id_lista'] : 0;
+            if ($idLista <= 0) {
+                $stmtLista = $this->db->prepare('INSERT INTO lista () VALUES ()');
+                $stmtLista->execute();
+                $idLista = (int)$this->db->lastInsertId();
+
+                $stmtSetLista = $this->db->prepare('UPDATE productos SET id_lista = :id_lista WHERE id_producto = :id_producto');
+                $stmtSetLista->bindValue(':id_lista', $idLista, \PDO::PARAM_INT);
+                $stmtSetLista->bindValue(':id_producto', $idProducto, \PDO::PARAM_INT);
+                $stmtSetLista->execute();
+
+                $stmtLP = $this->db->prepare('INSERT INTO lista_producto (id_lista, id_producto) VALUES (:id_lista, :id_producto)');
+                $stmtLP->bindValue(':id_lista', $idLista, \PDO::PARAM_INT);
+                $stmtLP->bindValue(':id_producto', $idProducto, \PDO::PARAM_INT);
+                $stmtLP->execute();
+            }
+
+            // 2) Actualizar campos básicos opcionales (incluye descripcion/categoria).
+            $fields = [];
+            $params = [':id_producto' => $idProducto];
+
+            if (array_key_exists('id_categoria', $data)) {
+                $idCategoria = (int)$data['id_categoria'];
+                if ($idCategoria <= 0) {
+                    throw new \Exception('id_categoria inválido');
+                }
+                $fields[] = 'id_categoria = :id_categoria';
+                $params[':id_categoria'] = $idCategoria;
+            }
+            if (array_key_exists('nombre', $data)) {
+                $nombre = trim((string)$data['nombre']);
+                if ($nombre === '' || strlen($nombre) < 2) {
+                    throw new \Exception("El nombre es requerido y debe tener al menos 2 caracteres");
+                }
+                if (strlen($nombre) > 255) $nombre = substr($nombre, 0, 255);
+                $fields[] = 'nombre = :nombre';
+                $params[':nombre'] = $nombre;
+            }
+            if (array_key_exists('descripcion', $data)) {
+                $descripcion = $data['descripcion'];
+                $descripcion = $descripcion !== null ? trim((string)$descripcion) : null;
+                if ($descripcion !== null && strlen($descripcion) > 1000) {
+                    $descripcion = substr($descripcion, 0, 1000);
+                }
+                $fields[] = 'descripcion = :descripcion';
+                $params[':descripcion'] = $descripcion;
+            }
+            if (array_key_exists('precio', $data)) {
+                $precio = isset($data['precio']) ? (float)$data['precio'] : 0.0;
+                if ($precio <= 0) throw new \Exception("El precio debe ser mayor a 0");
+                $fields[] = 'precio = :precio';
+                $params[':precio'] = $precio;
+            }
+            if (array_key_exists('imagen_url', $data)) {
+                $imagenUrl = $data['imagen_url'];
+                if ($imagenUrl !== null) {
+                    $imagenUrl = trim((string)$imagenUrl);
+                    if (strlen($imagenUrl) > 500) $imagenUrl = substr($imagenUrl, 0, 500);
+                }
+                $fields[] = 'imagen_url = :imagen_url';
+                $params[':imagen_url'] = $imagenUrl;
+            }
+            if (array_key_exists('estatus', $data)) {
+                $fields[] = 'estatus = :estatus';
+                $params[':estatus'] = (int)$data['estatus'];
+            }
+
+            if (!empty($fields)) {
+                $sqlUp = "UPDATE productos SET " . implode(', ', $fields) . " WHERE id_producto = :id_producto";
+                $stmtUp = $this->db->prepare($sqlUp);
+                foreach ($params as $k => $v) {
+                    if ($k === ':descripcion' || $k === ':imagen_url') {
+                        $stmtUp->bindValue($k, $v, $v === null ? \PDO::PARAM_NULL : \PDO::PARAM_STR);
+                    } else {
+                        $stmtUp->bindValue($k, $v);
+                    }
+                }
+                $stmtUp->execute();
+            }
+
+            // 3) Reemplazar insumos en lista_insumo y producto_ingrediente
+            $stmtDelLI = $this->db->prepare('DELETE FROM lista_insumo WHERE id_lista = :id_lista');
+            $stmtDelLI->bindValue(':id_lista', $idLista, \PDO::PARAM_INT);
+            $stmtDelLI->execute();
+
+            $stmtDelPI = $this->db->prepare('DELETE FROM producto_ingrediente WHERE id_producto = :id_producto');
+            $stmtDelPI->bindValue(':id_producto', $idProducto, \PDO::PARAM_INT);
+            $stmtDelPI->execute();
+
+            $stmtListaInsumo = $this->db->prepare(
+                "INSERT INTO lista_insumo (id_lista, id_insumo, cantidad, unidad_medida)
+                 VALUES (:id_lista, :id_insumo, :cantidad, :unidad_medida)"
+            );
+            $stmtSelectIngrediente = $this->db->prepare(
+                "SELECT id_ingrediente FROM ingrediente WHERE id_insumo = :id_insumo"
+            );
+            $stmtInsertIngrediente = $this->db->prepare(
+                "INSERT INTO ingrediente (id_insumo, nombre) VALUES (:id_insumo, :nombre)"
+            );
+            $stmtProductoIngrediente = $this->db->prepare(
+                "INSERT INTO producto_ingrediente (id_producto, id_ingrediente, cantidad, unidad_medida)
+                 VALUES (:id_producto, :id_ingrediente, :cantidad, :unidad_medida)"
+            );
+
+            foreach ($insumos as $insumo) {
+                $idInsumo = (int)($insumo['id_insumo'] ?? 0);
+                if ($idInsumo <= 0) continue;
+                $cantidad = isset($insumo['cantidad']) ? (float)$insumo['cantidad'] : 1.0;
+                if ($cantidad <= 0) $cantidad = 1.0;
+                $unidad = isset($insumo['unidad_medida']) ? trim((string)$insumo['unidad_medida']) : null;
+                if ($unidad !== null && $unidad === '') $unidad = null;
+                if ($unidad !== null && strlen($unidad) > 50) $unidad = substr($unidad, 0, 50);
+
+                $stmtListaInsumo->bindValue(':id_lista', $idLista, \PDO::PARAM_INT);
+                $stmtListaInsumo->bindValue(':id_insumo', $idInsumo, \PDO::PARAM_INT);
+                $stmtListaInsumo->bindValue(':cantidad', $cantidad);
+                $stmtListaInsumo->bindValue(':unidad_medida', $unidad, $unidad === null ? \PDO::PARAM_NULL : \PDO::PARAM_STR);
+                $stmtListaInsumo->execute();
+
+                $stmtSelectIngrediente->bindValue(':id_insumo', $idInsumo, \PDO::PARAM_INT);
+                $stmtSelectIngrediente->execute();
+                $rowIng = $stmtSelectIngrediente->fetch();
+                if ($rowIng && isset($rowIng['id_ingrediente'])) {
+                    $idIngrediente = (int)$rowIng['id_ingrediente'];
+                } else {
+                    $stmtNombreInsumo = $this->db->prepare("SELECT nombre FROM insumo WHERE id_insumo = :id_insumo");
+                    $stmtNombreInsumo->bindValue(':id_insumo', $idInsumo, \PDO::PARAM_INT);
+                    $stmtNombreInsumo->execute();
+                    $rowNombre = $stmtNombreInsumo->fetch();
+                    $nombreIngrediente = $rowNombre['nombre'] ?? ('Insumo #' . $idInsumo);
+
+                    $stmtInsertIngrediente->bindValue(':id_insumo', $idInsumo, \PDO::PARAM_INT);
+                    $stmtInsertIngrediente->bindValue(':nombre', $nombreIngrediente, \PDO::PARAM_STR);
+                    $stmtInsertIngrediente->execute();
+                    $idIngrediente = (int)$this->db->lastInsertId();
+                }
+
+                $stmtProductoIngrediente->bindValue(':id_producto', $idProducto, \PDO::PARAM_INT);
+                $stmtProductoIngrediente->bindValue(':id_ingrediente', $idIngrediente, \PDO::PARAM_INT);
+                $stmtProductoIngrediente->bindValue(':cantidad', $cantidad);
+                $stmtProductoIngrediente->bindValue(':unidad_medida', $unidad, $unidad === null ? \PDO::PARAM_NULL : \PDO::PARAM_STR);
+                $stmtProductoIngrediente->execute();
+            }
+
+            $this->db->commit();
+
+            return [
+                'success' => true,
+                'message' => 'Producto e ingredientes actualizados correctamente',
+            ];
+        } catch (\Exception $e) {
+            if ($this->db->inTransaction()) {
+                $this->db->rollBack();
+            }
+            throw new \Exception('Error al actualizar ingredientes del producto: ' . $e->getMessage());
         }
     }
 

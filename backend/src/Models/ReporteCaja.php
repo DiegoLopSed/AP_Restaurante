@@ -11,6 +11,18 @@ require_once __DIR__ . '/../../config/database.php';
 class ReporteCaja {
     private $db;
 
+    /** Categorías cuyos productos cuentan como "makis" en el resumen del corte */
+    private const CATEGORIAS_MAKI = [1, 5, 6, 7];
+
+    /** Categoría de postres (unidades en resumen del corte) */
+    private const CATEGORIA_POSTRE = 8;
+
+    /**
+     * Insumos/ingredientes cuyos productos asociados se cuentan como "res/pollo" en el corte.
+     * Se comparan TRIM(nombre) en tablas insumo e ingrediente (vinculadas vía producto_ingrediente).
+     */
+    private const NOMBRES_INSUMO_RES_POLLO = ['Filete de Res', 'Pechuga de Pollo'];
+
     public function __construct() {
         $this->db = getDB();
     }
@@ -33,12 +45,15 @@ class ReporteCaja {
         $condStatus = $finalizados ? ' AND p.status = 1 ' : ' ';
 
         try {
-            // Resumen general
+            // Resumen general (id_metodo_pago 1=efectivo, 2=tarjeta; otros = transferencia u otros)
             $sqlResumen = "SELECT
                     COUNT(*) AS num_pedidos,
                     COALESCE(SUM(p.total), 0) AS total_ventas,
                     COALESCE(SUM(CASE WHEN mp.id_metodo_pago = 1 THEN p.total ELSE 0 END), 0) AS total_efectivo,
-                    COALESCE(SUM(CASE WHEN mp.id_metodo_pago = 2 THEN p.total ELSE 0 END), 0) AS total_tarjeta
+                    COALESCE(SUM(CASE WHEN mp.id_metodo_pago = 2 THEN p.total ELSE 0 END), 0) AS total_tarjeta,
+                    COALESCE(SUM(CASE WHEN mp.id_metodo_pago IS NOT NULL AND mp.id_metodo_pago NOT IN (1, 2) THEN p.total ELSE 0 END), 0) AS total_transferencia,
+                    COALESCE(SUM(p.costo_envio), 0) AS total_costo_envio,
+                    SUM(CASE WHEN p.id_colaborador_repartidor IS NOT NULL THEN 1 ELSE 0 END) AS num_envios_con_repartidor
                 FROM pedido p
                 LEFT JOIN metodo_pago mp ON mp.id_metodo_pago = p.id_metodo_pago
                 WHERE DATE(p.hora_entrada) = :fechaYmd {$condStatus}";
@@ -47,6 +62,108 @@ class ReporteCaja {
             $stmtResumen->bindValue(':fechaYmd', $fechaYmd, \PDO::PARAM_STR);
             $stmtResumen->execute();
             $resumen = $stmtResumen->fetch() ?: [];
+
+            // Unidades vendidas de productos en categorías makis (suma de cantidad en líneas)
+            $cats = self::CATEGORIAS_MAKI;
+            $ph = implode(',', array_fill(0, count($cats), '?'));
+            $sqlMakis = "SELECT COALESCE(SUM(pp.cantidad), 0) AS total_unidades_makis
+                FROM pedido_producto pp
+                INNER JOIN pedido p ON p.id_pedido = pp.id_pedido
+                INNER JOIN productos pr ON pr.id_producto = pp.id_producto
+                WHERE DATE(p.hora_entrada) = ? {$condStatus}
+                  AND pr.id_categoria IN ({$ph})";
+            $stmtMakis = $this->db->prepare($sqlMakis);
+            $stmtMakis->bindValue(1, $fechaYmd, \PDO::PARAM_STR);
+            $bi = 2;
+            foreach ($cats as $idCat) {
+                $stmtMakis->bindValue($bi, (int)$idCat, \PDO::PARAM_INT);
+                $bi++;
+            }
+            $stmtMakis->execute();
+            $rowMakis = $stmtMakis->fetch() ?: [];
+            $totalUnidadesMakis = (int)($rowMakis['total_unidades_makis'] ?? 0);
+
+            $sqlPostres = "SELECT COALESCE(SUM(pp.cantidad), 0) AS total_unidades_postres
+                FROM pedido_producto pp
+                INNER JOIN pedido p ON p.id_pedido = pp.id_pedido
+                INNER JOIN productos pr ON pr.id_producto = pp.id_producto
+                WHERE DATE(p.hora_entrada) = ? {$condStatus}
+                  AND pr.id_categoria = ?";
+            $stmtPostres = $this->db->prepare($sqlPostres);
+            $stmtPostres->bindValue(1, $fechaYmd, \PDO::PARAM_STR);
+            $stmtPostres->bindValue(2, self::CATEGORIA_POSTRE, \PDO::PARAM_INT);
+            $stmtPostres->execute();
+            $rowPostres = $stmtPostres->fetch() ?: [];
+            $totalUnidadesPostres = (int)($rowPostres['total_unidades_postres'] ?? 0);
+
+            // Conteo por ingrediente: si un producto tiene ambos (res y pollo), debe contar ambas unidades (doble).
+            $nombreRes = 'Filete de Res';
+            $nombrePollo = 'Pechuga de Pollo';
+            $sqlResPollo = "SELECT
+                    COALESCE(SUM(
+                      pp.cantidad * (
+                        (CASE WHEN EXISTS (
+                          SELECT 1
+                          FROM producto_ingrediente pi
+                          INNER JOIN ingrediente ing ON ing.id_ingrediente = pi.id_ingrediente
+                          INNER JOIN insumo ins ON ins.id_insumo = ing.id_insumo
+                          WHERE pi.id_producto = pr.id_producto
+                            AND (TRIM(ins.nombre) = ? OR TRIM(ing.nombre) = ?)
+                        ) THEN 1 ELSE 0 END)
+                        +
+                        (CASE WHEN EXISTS (
+                          SELECT 1
+                          FROM producto_ingrediente pi2
+                          INNER JOIN ingrediente ing2 ON ing2.id_ingrediente = pi2.id_ingrediente
+                          INNER JOIN insumo ins2 ON ins2.id_insumo = ing2.id_insumo
+                          WHERE pi2.id_producto = pr.id_producto
+                            AND (TRIM(ins2.nombre) = ? OR TRIM(ing2.nombre) = ?)
+                        ) THEN 1 ELSE 0 END)
+                      )
+                    ), 0) AS total_unidades_res_pollo_doble,
+                    COALESCE(SUM(
+                      CASE WHEN EXISTS (
+                        SELECT 1
+                        FROM producto_ingrediente pi
+                        INNER JOIN ingrediente ing ON ing.id_ingrediente = pi.id_ingrediente
+                        INNER JOIN insumo ins ON ins.id_insumo = ing.id_insumo
+                        WHERE pi.id_producto = pr.id_producto
+                          AND (TRIM(ins.nombre) = ? OR TRIM(ing.nombre) = ?)
+                      ) THEN pp.cantidad ELSE 0 END
+                    ), 0) AS total_unidades_res,
+                    COALESCE(SUM(
+                      CASE WHEN EXISTS (
+                        SELECT 1
+                        FROM producto_ingrediente pi
+                        INNER JOIN ingrediente ing ON ing.id_ingrediente = pi.id_ingrediente
+                        INNER JOIN insumo ins ON ins.id_insumo = ing.id_insumo
+                        WHERE pi.id_producto = pr.id_producto
+                          AND (TRIM(ins.nombre) = ? OR TRIM(ing.nombre) = ?)
+                      ) THEN pp.cantidad ELSE 0 END
+                    ), 0) AS total_unidades_pollo
+                FROM pedido_producto pp
+                INNER JOIN pedido p ON p.id_pedido = pp.id_pedido
+                INNER JOIN productos pr ON pr.id_producto = pp.id_producto
+                WHERE DATE(p.hora_entrada) = ? {$condStatus}";
+            $stmtResPollo = $this->db->prepare($sqlResPollo);
+            // doble: res, res, pollo, pollo
+            $stmtResPollo->bindValue(1, $nombreRes, \PDO::PARAM_STR);
+            $stmtResPollo->bindValue(2, $nombreRes, \PDO::PARAM_STR);
+            $stmtResPollo->bindValue(3, $nombrePollo, \PDO::PARAM_STR);
+            $stmtResPollo->bindValue(4, $nombrePollo, \PDO::PARAM_STR);
+            // res total
+            $stmtResPollo->bindValue(5, $nombreRes, \PDO::PARAM_STR);
+            $stmtResPollo->bindValue(6, $nombreRes, \PDO::PARAM_STR);
+            // pollo total
+            $stmtResPollo->bindValue(7, $nombrePollo, \PDO::PARAM_STR);
+            $stmtResPollo->bindValue(8, $nombrePollo, \PDO::PARAM_STR);
+            // fecha
+            $stmtResPollo->bindValue(9, $fechaYmd, \PDO::PARAM_STR);
+            $stmtResPollo->execute();
+            $rowResPollo = $stmtResPollo->fetch() ?: [];
+            $totalUnidadesResPolloDoble = (int)($rowResPollo['total_unidades_res_pollo_doble'] ?? 0);
+            $totalUnidadesRes = (int)($rowResPollo['total_unidades_res'] ?? 0);
+            $totalUnidadesPollo = (int)($rowResPollo['total_unidades_pollo'] ?? 0);
 
             // Pedidos (con datos base)
             $sqlPedidos = "SELECT
@@ -57,10 +174,14 @@ class ReporteCaja {
                     mp.nombre_metodo AS metodo_pago_nombre,
                     p.status,
                     p.total,
+                    p.costo_envio,
+                    p.id_colaborador_repartidor,
+                    TRIM(CONCAT(COALESCE(rep.nombre, ''), ' ', COALESCE(rep.apellido, ''))) AS nombre_repartidor,
                     p.hora_entrada,
                     p.hora_salida
                 FROM pedido p
                 LEFT JOIN metodo_pago mp ON mp.id_metodo_pago = p.id_metodo_pago
+                LEFT JOIN colaboradores rep ON rep.id_colaborador = p.id_colaborador_repartidor
                 WHERE DATE(p.hora_entrada) = :fechaYmd {$condStatus}
                 ORDER BY p.hora_entrada ASC, p.id_pedido DESC";
 
@@ -133,16 +254,66 @@ class ReporteCaja {
                 ];
             }
 
+            // Repartidor: solo conteo de pedidos y suma de cargo de envío (relevante para reparto)
+            $sqlPorRepartidor = "SELECT
+                    c.id_colaborador AS id_colaborador_repartidor,
+                    TRIM(CONCAT(c.nombre, ' ', c.apellido)) AS nombre_repartidor,
+                    COUNT(p.id_pedido) AS num_pedidos,
+                    COALESCE(SUM(p.costo_envio), 0) AS total_envio
+                FROM pedido p
+                INNER JOIN colaboradores c ON c.id_colaborador = p.id_colaborador_repartidor
+                WHERE DATE(p.hora_entrada) = :fechaYmd {$condStatus}
+                  AND p.costo_envio > 0
+                GROUP BY c.id_colaborador, c.nombre, c.apellido
+                ORDER BY total_envio DESC, num_pedidos DESC";
+
+            $stmtPorRep = $this->db->prepare($sqlPorRepartidor);
+            $stmtPorRep->bindValue(':fechaYmd', $fechaYmd, \PDO::PARAM_STR);
+            $stmtPorRep->execute();
+            $porRepartidorRows = $stmtPorRep->fetchAll();
+
+            $tv = (float)($resumen['total_ventas'] ?? 0);
+            $tcEnv = (float)($resumen['total_costo_envio'] ?? 0);
+            $tTarjeta = (float)($resumen['total_tarjeta'] ?? 0);
+            $tTrans = (float)($resumen['total_transferencia'] ?? 0);
+            // Lo que queda tras restar envíos cobrados, ventas con tarjeta y transfer u otros métodos (no efectivo)
+            $totalNetoGlobal = $tv - $tcEnv - $tTarjeta - $tTrans;
+
+            $porRepartidor = [];
+            foreach ($porRepartidorRows as $r) {
+                $n = (int)($r['num_pedidos'] ?? 0);
+                $porRepartidor[] = [
+                    'id_colaborador_repartidor' => (int)$r['id_colaborador_repartidor'],
+                    'nombre_repartidor' => (string)$r['nombre_repartidor'],
+                    'num_pedidos' => $n,
+                    'total_envio' => (float)($r['total_envio'] ?? 0),
+                    'num_envios' => $n,
+                ];
+            }
+
             return [
                 'fecha' => $fechaYmd,
                 'finalizados' => $finalizados,
                 'resumen' => [
                     'num_pedidos' => (int)($resumen['num_pedidos'] ?? 0),
-                    'total_ventas' => (float)($resumen['total_ventas'] ?? 0),
+                    'total_ventas' => $tv,
                     'total_efectivo' => (float)($resumen['total_efectivo'] ?? 0),
                     'total_tarjeta' => (float)($resumen['total_tarjeta'] ?? 0),
+                    'total_transferencia' => $tTrans,
+                    'total_costo_envio' => $tcEnv,
+                    'total_neto' => $totalNetoGlobal,
+                    'num_envios_con_repartidor' => (int)($resumen['num_envios_con_repartidor'] ?? 0),
+                    'total_unidades_makis' => $totalUnidadesMakis,
+                    'categorias_maki_ids' => self::CATEGORIAS_MAKI,
+                    'total_unidades_postres' => $totalUnidadesPostres,
+                    'id_categoria_postre' => self::CATEGORIA_POSTRE,
+                    'total_unidades_res_pollo_doble' => $totalUnidadesResPolloDoble,
+                    'total_unidades_res' => $totalUnidadesRes,
+                    'total_unidades_pollo' => $totalUnidadesPollo,
+                    'nombres_insumo_res_pollo' => self::NOMBRES_INSUMO_RES_POLLO,
                 ],
                 'por_mesero' => $porMesero,
+                'por_repartidor' => $porRepartidor,
                 'pedidos' => $pedidos,
             ];
         } catch (\PDOException $e) {

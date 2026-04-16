@@ -17,7 +17,7 @@ class Colaborador {
 
     public function getAll(): array {
         $stmt = $this->db->query(
-            "SELECT id_colaborador, nombre, apellido, correo, telefono, posicion, created_at, updated_at
+            "SELECT id_colaborador, nombre, apellido, correo, telefono, posicion, es_repartidor, created_at, updated_at
              FROM colaboradores
              ORDER BY nombre ASC, apellido ASC"
         );
@@ -26,13 +26,28 @@ class Colaborador {
 
     public function getById(int $id): ?array {
         $stmt = $this->db->prepare(
-            "SELECT id_colaborador, nombre, apellido, correo, telefono, posicion, created_at, updated_at
+            "SELECT id_colaborador, nombre, apellido, correo, telefono, posicion, es_repartidor, created_at, updated_at
              FROM colaboradores
              WHERE id_colaborador = ?"
         );
         $stmt->execute([$id]);
         $row = $stmt->fetch();
         return $row ?: null;
+    }
+
+    /**
+     * Colaboradores marcados como repartidores (para asignar envíos).
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    public function getRepartidoresParaEnvio(): array {
+        $stmt = $this->db->query(
+            "SELECT id_colaborador, nombre, apellido, correo, telefono, posicion
+             FROM colaboradores
+             WHERE es_repartidor = 1
+             ORDER BY nombre ASC, apellido ASC"
+        );
+        return $stmt->fetchAll();
     }
 
     /**
@@ -48,6 +63,7 @@ class Colaborador {
         $correo = strtolower(trim((string)($input['email'] ?? $input['correo'] ?? '')));
         $telefono = trim((string)$input['telefono']);
         $posicion = trim((string)($input['cargo'] ?? $input['posicion'] ?? ''));
+        $esRepartidor = !empty($input['es_repartidor']) ? 1 : 0;
 
         $this->db->beginTransaction();
 
@@ -107,10 +123,10 @@ class Colaborador {
             }
 
             $stmt = $this->db->prepare(
-                "INSERT INTO colaboradores (nombre, apellido, rfc, curp, correo, telefono, pass, posicion)
-                 VALUES (?, ?, ?, ?, ?, ?, ?, ?)"
+                "INSERT INTO colaboradores (nombre, apellido, rfc, curp, correo, telefono, pass, posicion, es_repartidor)
+                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)"
             );
-            $stmt->execute([$nombre, $apellido, $rfc, $curp, $correo, $telefono, $passwordHash, $posicion]);
+            $stmt->execute([$nombre, $apellido, $rfc, $curp, $correo, $telefono, $passwordHash, $posicion, $esRepartidor]);
 
             $idColaborador = (int)$this->db->lastInsertId();
             $this->db->commit();
@@ -140,6 +156,9 @@ class Colaborador {
         $correo = strtolower(trim((string)($input['email'] ?? $input['correo'] ?? '')));
         $telefono = trim((string)$input['telefono']);
         $posicion = trim((string)($input['cargo'] ?? $input['posicion'] ?? ''));
+        $esRepartidor = array_key_exists('es_repartidor', $input)
+            ? (!empty($input['es_repartidor']) ? 1 : 0)
+            : null;
 
         // Existe
         $stmt = $this->db->prepare("SELECT id_colaborador FROM colaboradores WHERE id_colaborador = ?");
@@ -155,12 +174,21 @@ class Colaborador {
             throw new \Exception("Ya existe otro colaborador con ese email");
         }
 
-        $stmt = $this->db->prepare(
-            "UPDATE colaboradores
-             SET nombre = ?, apellido = ?, telefono = ?, correo = ?, posicion = ?
-             WHERE id_colaborador = ?"
-        );
-        $stmt->execute([$nombre, $apellido, $telefono, $correo, $posicion, $id]);
+        if ($esRepartidor !== null) {
+            $stmt = $this->db->prepare(
+                "UPDATE colaboradores
+                 SET nombre = ?, apellido = ?, telefono = ?, correo = ?, posicion = ?, es_repartidor = ?
+                 WHERE id_colaborador = ?"
+            );
+            $stmt->execute([$nombre, $apellido, $telefono, $correo, $posicion, $esRepartidor, $id]);
+        } else {
+            $stmt = $this->db->prepare(
+                "UPDATE colaboradores
+                 SET nombre = ?, apellido = ?, telefono = ?, correo = ?, posicion = ?
+                 WHERE id_colaborador = ?"
+            );
+            $stmt->execute([$nombre, $apellido, $telefono, $correo, $posicion, $id]);
+        }
 
         return [
             'success' => true,

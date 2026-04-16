@@ -15,9 +15,23 @@ class Categoria {
         $this->db = getDB();
     }
 
-    public function getAll(): array {
+    /**
+     * @param string|null $tipoCategoria Si se indica: solo 'producto' o 'insumo' (columna tipo_categoria).
+     */
+    public function getAll(?string $tipoCategoria = null): array {
         try {
-            $stmt = $this->db->query("SELECT * FROM categoria ORDER BY nombre ASC");
+            if ($tipoCategoria !== null && $tipoCategoria !== '') {
+                $t = strtolower(trim($tipoCategoria));
+                if (!in_array($t, ['producto', 'insumo'], true)) {
+                    throw new \Exception('tipo debe ser producto o insumo');
+                }
+                $stmt = $this->db->prepare(
+                    'SELECT * FROM categoria WHERE LOWER(TRIM(tipo_categoria)) = ? ORDER BY nombre ASC'
+                );
+                $stmt->execute([$t]);
+                return $stmt->fetchAll();
+            }
+            $stmt = $this->db->query('SELECT * FROM categoria ORDER BY nombre ASC');
             return $stmt->fetchAll();
         } catch (\PDOException $e) {
             throw new \Exception("Error al obtener categorías: " . $e->getMessage());
