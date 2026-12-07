@@ -9,6 +9,7 @@ namespace App\Controllers;
 require_once __DIR__ . '/../../config/database.php';
 require_once __DIR__ . '/../Models/Pedido.php';
 require_once __DIR__ . '/../Models/Colaborador.php';
+require_once __DIR__ . '/../Helpers/ColaboradorAuth.php';
 
 class PedidoController {
     private $model;
@@ -17,45 +18,34 @@ class PedidoController {
         $this->model = new \App\Models\Pedido();
     }
 
-    private function getBearerToken(): ?string {
-        $h = $_SERVER['HTTP_AUTHORIZATION'] ?? $_SERVER['REDIRECT_HTTP_AUTHORIZATION'] ?? '';
-        if ($h !== '' && preg_match('/Bearer\s+(\S+)/i', $h, $m)) {
-            return trim($m[1]);
-        }
-        return null;
-    }
-
-    /**
-     * Resuelve colaborador autenticado por token (formato id:correo:timestamp en base64).
-     * No aplica a tokens de cliente.
-     */
-    private function colaboradorDesdeToken(): ?array {
-        $token = $this->getBearerToken();
-        if ($token === null || $token === '') {
-            return null;
-        }
-        $raw = base64_decode($token, true);
-        if ($raw === false || $raw === '') {
-            return null;
-        }
-        if (strpos($raw, 'cliente:') === 0) {
-            return null;
-        }
-        $parts = explode(':', $raw, 3);
-        if (count($parts) < 2) {
-            return null;
-        }
-        $id = (int)$parts[0];
-        if ($id <= 0) {
-            return null;
-        }
-        $col = new \App\Models\Colaborador();
-        return $col->getById($id);
-    }
-
     private function esManager(array $colab): bool {
-        $pos = strtolower((string)($colab['posicion'] ?? ''));
-        return strpos($pos, 'gerente') !== false || strpos($pos, 'admin') !== false;
+        return \App\Helpers\ColaboradorAuth::esManager($colab);
+    }
+
+    private function esRepartidor(array $colab): bool {
+        return \App\Helpers\ColaboradorAuth::esRepartidor($colab);
+    }
+
+    private function colaboradorDesdeToken(): ?array {
+        return \App\Helpers\ColaboradorAuth::colaboradorDesdeToken();
+    }
+
+    /** @throws \Exception */
+    private function rechazarRepartidorSolo(?array $colab): void {
+        if (\App\Helpers\ColaboradorAuth::esRepartidorSolo($colab)) {
+            throw new \Exception('Los repartidores no tienen permiso para esta acción.');
+        }
+    }
+
+    /** @throws \Exception */
+    private function assertRepartidorPuedeAccederPedido(?array $colab, int $idPedido): void {
+        if (!\App\Helpers\ColaboradorAuth::esRepartidorSolo($colab)) {
+            return;
+        }
+        $idColaborador = (int)($colab['id_colaborador'] ?? 0);
+        if (!$this->model->perteneceARepartidor($idPedido, $idColaborador)) {
+            throw new \Exception('No autorizado para acceder a este pedido.');
+        }
     }
 
     public function handleRequest() {
@@ -133,7 +123,13 @@ class PedidoController {
             return;
         }
 
-        $pedidos = $this->model->getActivos();
+        $colab = $this->colaboradorDesdeToken();
+        if ($colab && $this->esRepartidor($colab) && !$this->esManager($colab)) {
+            $idColaborador = (int)($colab['id_colaborador'] ?? 0);
+            $pedidos = $this->model->getActivosPorRepartidor($idColaborador);
+        } else {
+            $pedidos = $this->model->getActivos();
+        }
         $this->jsonResponse([
             'success' => true,
             'data' => $pedidos
@@ -144,6 +140,8 @@ class PedidoController {
         if (!$input) {
             throw new \Exception("Datos requeridos");
         }
+        $colab = $this->colaboradorDesdeToken();
+        $this->rechazarRepartidorSolo($colab);
         $result = $this->model->create($input);
         $this->jsonResponse($result, 201);
     }
@@ -154,19 +152,36 @@ class PedidoController {
         }
         $idPedido = (int)($input['id_pedido'] ?? 0);
         $accion = isset($input['accion']) ? trim((string)$input['accion']) : '';
+        $colab = $this->colaboradorDesdeToken();
+
         if ($accion === 'finalizar') {
-            $result = $this->model->finalizar($idPedido);
+            $this->assertRepartidorPuedeAccederPedido($colab, $idPedido);
+            $tieneNota = filter_var($input['tiene_nota'] ?? false, FILTER_VALIDATE_BOOLEAN);
+            $result = $this->model->finalizar($idPedido, $tieneNota);
             $this->jsonResponse($result);
             return;
         }
+        $this->rechazarRepartidorSolo($colab);
+
         if ($accion === 'envio') {
             $payload = array_merge($input, ['id_pedido' => $idPedido]);
             $result = $this->model->updateDatosEnvio($payload);
             $this->jsonResponse($result);
             return;
         }
+        if ($accion === 'metodo_pago') {
+            $payload = array_merge($input, ['id_pedido' => $idPedido]);
+            $result = $this->model->updateMetodoPago($payload);
+            $this->jsonResponse($result);
+            return;
+        }
+        if ($accion === 'pagos_divididos') {
+            $payload = array_merge($input, ['id_pedido' => $idPedido]);
+            $result = $this->model->updatePagosDivididos($payload);
+            $this->jsonResponse($result);
+            return;
+        }
         if ($accion === 'envio_finalizado') {
-            $colab = $this->colaboradorDesdeToken();
             if (!$colab) {
                 $this->jsonResponse([
                     'success' => false,
@@ -186,10 +201,32 @@ class PedidoController {
             $this->jsonResponse($result);
             return;
         }
+        if ($accion === 'corregir_corte' || $accion === 'corregir_nota') {
+            if (!$colab) {
+                $this->jsonResponse([
+                    'success' => false,
+                    'message' => 'No autorizado. Inicia sesión como colaborador.',
+                ], 401);
+                return;
+            }
+            if (!$this->esManager($colab)) {
+                $this->jsonResponse([
+                    'success' => false,
+                    'message' => 'Solo gerentes pueden corregir pedidos en el corte.',
+                ], 403);
+                return;
+            }
+            $payload = array_merge($input, ['id_pedido' => $idPedido]);
+            $result = $this->model->corregirPedidoDesdeCorte($payload);
+            $this->jsonResponse($result);
+            return;
+        }
         throw new \Exception("Acción no válida");
     }
 
     private function handleDelete() {
+        $colab = $this->colaboradorDesdeToken();
+        $this->rechazarRepartidorSolo($colab);
         $idPedido = isset($_GET['id_pedido']) ? (int)$_GET['id_pedido'] : 0;
         $result = $this->model->eliminar($idPedido);
         $this->jsonResponse($result);
@@ -200,4 +237,3 @@ class PedidoController {
         echo json_encode($data, JSON_UNESCAPED_UNICODE);
     }
 }
-

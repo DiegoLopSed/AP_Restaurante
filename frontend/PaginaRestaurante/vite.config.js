@@ -10,7 +10,9 @@ export default defineConfig(({ mode }) => {
   // - App (build):  /AP_Restaurante/public/app/
   // - API PHP:      /AP_Restaurante/backend/api/*.php
   // Puedes sobreescribir con variables VITE_*.
-  const publicBase = isProd ? (env.VITE_PUBLIC_BASE || '/AP_Restaurante/public/app/') : '/'
+  // Base ABSOLUTA en prod. El vhost en producción usa DocumentRoot = public/app → VITE_PUBLIC_BASE=/ (ver .env.production).
+  // Con './' el navegador resuelve mal los chunks en rutas profundas. Para XAMPP local: VITE_PUBLIC_BASE=/AP_Restaurante/public/app/
+  const publicBase = isProd ? (env.VITE_PUBLIC_BASE || '/') : '/'
 
   // En desarrollo, el frontend llama a /api/* y Vite lo proxea al backend PHP (Apache/XAMPP)
   // Ej: GET /api/empleados.php  ->  http://localhost/AP_Restaurante/backend/api/empleados.php

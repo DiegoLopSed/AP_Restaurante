@@ -5,11 +5,14 @@ import {
   UserIcon,
   ShoppingCartIcon,
   ArrowRightOnRectangleIcon,
-  TagIcon
+  TagIcon,
+  KeyIcon,
+  TruckIcon,
 } from '@heroicons/react/24/outline';
 import Nav from '../components/Nav';
 import styles from '../assets/css/UserLayout.module.css';
 import { useAuth } from '../contexts/AuthContext';
+import { esUsuarioRepartidor } from '../lib/colaboradorRoles';
 
 const UserLayout = () => {
   const navigate = useNavigate();
@@ -19,6 +22,7 @@ const UserLayout = () => {
 
   const basePath = location.pathname.startsWith('/clients') ? '/clients' : '/user';
   const esCliente = usuario?.tipo === 'cliente';
+  const esRepartidor = !esCliente && esUsuarioRepartidor(usuario);
 
   const navItems = useMemo(
     () => {
@@ -34,13 +38,19 @@ const UserLayout = () => {
       } else {
         items.push(
           { id: 'profile', label: 'Mi perfil', icon: <UserIcon />, to: '/user/profile' },
-          { id: 'orders', label: 'Mis pedidos', icon: <ShoppingCartIcon />, to: '/user/pedidos' },
+          { id: 'contrasena', label: 'Contraseña', icon: <KeyIcon />, to: '/user/contrasena' },
+          {
+            id: 'orders',
+            label: esRepartidor ? 'Mis entregas' : 'Mis pedidos',
+            icon: esRepartidor ? <TruckIcon /> : <ShoppingCartIcon />,
+            to: '/user/pedidos',
+          },
         );
       }
 
       return items;
     },
-    [basePath, esCliente]
+    [basePath, esCliente, esRepartidor]
   );
 
   useEffect(() => {
@@ -52,6 +62,7 @@ const UserLayout = () => {
       else setActiveItem('dashboard');
     } else {
       if (p.includes('/user/pedidos')) setActiveItem('orders');
+      else if (p.includes('/user/contrasena')) setActiveItem('contrasena');
       else if (p.includes('/user/profile') || p.includes('/profile')) setActiveItem('profile');
       else setActiveItem('dashboard');
     }
@@ -70,8 +81,14 @@ const UserLayout = () => {
   };
 
   return (
-    <div className={styles.layout}>
+    <div className={styles.layout} data-repartidor-mode={esRepartidor ? 'true' : undefined}>
       <aside className={styles.sidebar} role="complementary">
+        {esRepartidor ? (
+          <div className={styles.repartidorSidebarBadge} role="status" aria-label="Sesión en modo repartidor">
+            <TruckIcon aria-hidden />
+            <span>Modo repartidor</span>
+          </div>
+        ) : null}
         <nav className={styles.navSection} role="navigation">
           <Nav 
             items={navItems} 

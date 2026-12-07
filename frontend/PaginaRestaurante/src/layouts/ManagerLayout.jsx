@@ -27,7 +27,7 @@ const ManagerLayout = () => {
       { id: 'categorias', label: 'Categorías', icon: <TagIcon />, to: '/manager/categorias' },
       { id: 'crear-producto', label: 'Crear productos', icon: <CubeIcon />, to: '/manager/productos' },
       { id: 'usuarios', label: 'Usuarios', icon: <UserIcon />, to: '/manager/usuarios' },
-      { id: 'employees', label: 'Empleados', icon: <UserGroupIcon />, to: '/manager/employees' },
+      { id: 'employees', label: 'Colaboradores', icon: <UserGroupIcon />, to: '/manager/employees' },
       { id: 'reports', label: 'Reportes', icon: <ClipboardDocumentListIcon />, to: '/manager/reports' },
       { id: 'settings', label: 'Configuración', icon: <Cog6ToothIcon />, to: '/manager/dashboard' },
     ],

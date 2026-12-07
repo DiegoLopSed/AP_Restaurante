@@ -41,21 +41,22 @@
   transition: var(--transition);
   text-align: left;
   width: 100%;
+  max-width: 100%;
   font-family: var(--font-family);
   font-size: var(--font-size-base);
   line-height: 1.5;
   color: var(--color-text);
-  white-space: nowrap;
+  white-space: normal;
   min-height: 44px;
 }
 
 .navItem:hover {
-  background-color: rgba(139, 69, 19, 0.1);
+  background-color: rgba(255, 127, 18, 0.12);
 }
 
 .navItem.active {
   background-color: var(--color-primary);
-  color: var(--color-background);
+  color: #fff;
 }
 
 .navItem.active .icon svg {
@@ -83,25 +84,31 @@
 
 .label {
   flex: 1;
+  min-width: 0;
   font-size: var(--font-size-base);
-  line-height: 1.5;
+  line-height: 1.35;
   font-weight: 500;
+  overflow-wrap: anywhere;
 }
 
-@media (max-width: 768px) {
+@media (max-width: 900px) {
   .nav {
     position: relative;
     z-index: 1;
     overflow: visible;
+    display: flex;
+    justify-content: flex-end;
+    align-items: center;
+    min-height: 44px;
   }
 
   .mobileMenuButton {
     display: flex;
-    position: fixed;
-    top: var(--spacing-sm);
-    right: var(--spacing-sm);
-    z-index: 1100;
-    background-color: var(--color-secondary);
+    position: relative;
+    z-index: 2;
+    margin-left: auto;
+    background: linear-gradient(135deg, rgba(255, 228, 15, 0.75), rgba(255, 127, 18, 0.30));
+    border: 1px solid rgba(209, 112, 26, 0.22);
     border-radius: var(--border-radius-sm);
     padding: var(--spacing-sm);
   }
@@ -122,7 +129,10 @@
     width: 280px;
     max-width: 85vw;
     height: 100vh;
-    background-color: var(--color-secondary);
+    background:
+      radial-gradient(700px circle at 20% 20%, rgba(255, 228, 15, 0.22), transparent 55%),
+      radial-gradient(700px circle at 80% 30%, rgba(255, 127, 18, 0.18), transparent 55%),
+      linear-gradient(180deg, rgba(255, 255, 255, 0.86), rgba(255, 241, 204, 0.92));
     box-shadow: var(--shadow-lg);
     z-index: 1090;
     padding: var(--spacing-lg) 0;
@@ -181,7 +191,7 @@
     left: 0;
     right: 0;
     bottom: 0;
-    background-color: rgba(0, 0, 0, 0.5);
+    background-color: rgba(61, 31, 0, 0.25);
     backdrop-filter: blur(4px);
     z-index: 1080;
     animation: fadeIn 0.3s ease;

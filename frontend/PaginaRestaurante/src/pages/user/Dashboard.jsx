@@ -230,7 +230,7 @@ const UserDashboard = () => {
         </div>
       </section>
 
-      <section className={styles.contactGrid} aria-label="Detalles del empleado">
+      <section className={styles.contactGrid} aria-label="Detalles del colaborador">
         <article className={styles.contactCard}>
           <div className={styles.contactIcon}>
             <IdentificationIcon />

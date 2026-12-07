@@ -1,14 +1,17 @@
 import { useEffect, useMemo, useState } from 'react';
 import styles from '../../assets/css/ManagerDashboard.module.css';
+import ui from '../../assets/css/ManagerProductos.module.css';
 import Table from '../../components/Table';
+import { useAvisoSistema } from '../../components/AvisoSistema';
 import { fetchCategorias } from '../../services/categorias';
 import { fetchInsumos } from '../../services/insumos';
-import { createProducto, fetchProductoById, fetchProductos } from '../../services/productos';
+import { createProducto, fetchProductoById, fetchProductos, updateProducto } from '../../services/productos';
 import { apiClient } from '../../services/apiClient';
 import { getPlaceholder } from '../../config/constants';
 import { PlusIcon } from '@heroicons/react/24/outline';
 
 const ManagerProductos = () => {
+  const { avisar, avisoModal } = useAvisoSistema();
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
@@ -18,7 +21,19 @@ const ManagerProductos = () => {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [detailModalOpen, setDetailModalOpen] = useState(false);
   const [detalleProducto, setDetalleProducto] = useState(null);
+  const [isEditingDetalle, setIsEditingDetalle] = useState(false);
+  const [editForm, setEditForm] = useState({
+    nombre: '',
+    descripcion: '',
+    precio: '',
+    estatus: '1',
+    imagenFile: null,
+  });
+  const [editPreviewUrl, setEditPreviewUrl] = useState('');
   const [selectedInsumos, setSelectedInsumos] = useState([]);
+  const [nuevoIngredienteId, setNuevoIngredienteId] = useState('');
+  const [filtroCategoria, setFiltroCategoria] = useState('');
+  const [busquedaNombre, setBusquedaNombre] = useState('');
 
   const [form, setForm] = useState({
     id_categoria: '',
@@ -56,14 +71,7 @@ const ManagerProductos = () => {
           <button
             type="button"
             onClick={() => handleVerDetalle(row.id_producto)}
-            style={{
-              padding: '6px 10px',
-              borderRadius: '6px',
-              border: '1px solid #e5e7eb',
-              background: 'white',
-              cursor: 'pointer',
-              fontSize: '0.85rem',
-            }}
+            className={`${ui.btn} ${ui.btnSmall}`}
           >
             Ver detalle
           </button>
@@ -72,6 +80,23 @@ const ManagerProductos = () => {
     ],
     [categorias]
   );
+
+  const productosFiltrados = useMemo(() => {
+    const q = busquedaNombre
+      .trim()
+      .toLowerCase()
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '');
+    return productos.filter((p) => {
+      if (filtroCategoria && String(p.id_categoria) !== String(filtroCategoria)) return false;
+      if (!q) return true;
+      const nombre = String(p.nombre ?? '')
+        .toLowerCase()
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '');
+      return nombre.includes(q);
+    });
+  }, [productos, filtroCategoria, busquedaNombre]);
 
   useEffect(() => {
     loadData();
@@ -83,7 +108,7 @@ const ManagerProductos = () => {
     try {
       const [prods, cats, ins] = await Promise.all([
         fetchProductos(),
-        fetchCategorias(),
+        fetchCategorias({ tipo: 'producto' }),
         fetchInsumos(),
       ]);
       setProductos(prods);
@@ -109,11 +134,119 @@ const ManagerProductos = () => {
       setLoading(true);
       const data = await fetchProductoById(idProducto);
       setDetalleProducto(data);
+      setSelectedInsumos(
+        Array.isArray(data?.insumos)
+          ? data.insumos.map((x) => ({
+              id_insumo: Number(x.id_insumo),
+              cantidad: Number(x.cantidad ?? 1),
+              unidad_medida: x.unidad_medida ?? '',
+            }))
+          : []
+      );
+      setIsEditingDetalle(false);
+      setEditForm({
+        nombre: data.nombre || '',
+        descripcion: data.descripcion || '',
+        precio: data.precio || '',
+        estatus: Number(data.estatus) === 0 ? '0' : '1',
+        imagenFile: null,
+      });
+      setEditPreviewUrl('');
       setDetailModalOpen(true);
     } catch (e) {
-      alert(e?.message || 'No se pudo obtener el detalle del producto');
+      void avisar(e?.message || 'No se pudo obtener el detalle del producto');
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleEditDetalleChange = (e) => {
+    const { name, value } = e.target;
+    setEditForm((prev) => ({
+      ...prev,
+      [name]: value,
+    }));
+  };
+
+  const handleEditDetalleFileChange = (e) => {
+    const file = e.target.files?.[0] || null;
+    setEditForm((prev) => ({ ...prev, imagenFile: file }));
+    if (editPreviewUrl) URL.revokeObjectURL(editPreviewUrl);
+    setEditPreviewUrl(file ? URL.createObjectURL(file) : '');
+  };
+
+  const handleGuardarEdicionDetalle = async () => {
+    if (!detalleProducto) return;
+
+    try {
+      setSaving(true);
+      let imagenUrlToSave = detalleProducto.imagen_url || null;
+
+      // 1) Si hay archivo nuevo, pedir URL prefirmada y subir a S3
+      if (editForm.imagenFile) {
+        const presign = await apiClient.post('/producto_imagen_presign.php', {
+          id_producto: detalleProducto.id_producto,
+          filename: editForm.imagenFile.name,
+          content_type: editForm.imagenFile.type || 'image/jpeg',
+        });
+        if (!presign?.success) {
+          throw new Error(presign?.message || 'No se pudo generar URL de carga');
+        }
+        const { uploadUrl, publicUrl } = presign.data || {};
+        if (!uploadUrl || !publicUrl) {
+          throw new Error('Respuesta inválida al generar URL de carga');
+        }
+
+        const uploadRes = await fetch(uploadUrl, {
+          method: 'PUT',
+          headers: { 'Content-Type': editForm.imagenFile.type || 'image/jpeg' },
+          body: editForm.imagenFile,
+        });
+        if (!uploadRes.ok) {
+          throw new Error(`Error al subir imagen a S3 (HTTP ${uploadRes.status})`);
+        }
+        imagenUrlToSave = publicUrl;
+      }
+
+      // 2) Guardar datos en DB
+      await updateProducto(detalleProducto.id_producto, {
+        nombre: editForm.nombre,
+        descripcion: editForm.descripcion.trim() || null,
+        precio: Number(editForm.precio),
+        estatus: Number(editForm.estatus) === 0 ? 0 : 1,
+        imagen_url: imagenUrlToSave,
+        insumos: selectedInsumos.map((ins) => ({
+          id_insumo: Number(ins.id_insumo),
+          cantidad: Number(ins.cantidad) || 1,
+          unidad_medida: ins.unidad_medida || null,
+        })),
+      });
+      await loadData();
+      const actualizado = await fetchProductoById(detalleProducto.id_producto);
+      setDetalleProducto(actualizado);
+      setSelectedInsumos(
+        Array.isArray(actualizado?.insumos)
+          ? actualizado.insumos.map((x) => ({
+              id_insumo: Number(x.id_insumo),
+              cantidad: Number(x.cantidad ?? 1),
+              unidad_medida: x.unidad_medida ?? '',
+            }))
+          : []
+      );
+      setEditForm({
+        nombre: actualizado.nombre || '',
+        descripcion: actualizado.descripcion || '',
+        precio: actualizado.precio || '',
+        estatus: Number(actualizado.estatus) === 0 ? '0' : '1',
+        imagenFile: null,
+      });
+      if (editPreviewUrl) URL.revokeObjectURL(editPreviewUrl);
+      setEditPreviewUrl('');
+      setIsEditingDetalle(false);
+    } catch (e) {
+      void avisar(e?.message || 'No se pudo actualizar el producto');
+    } finally {
+      setSaving(false);
     }
   };
 
@@ -161,11 +294,11 @@ const ManagerProductos = () => {
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (!form.id_categoria || !form.nombre || !form.precio) {
-      alert('Categoría, nombre y precio son obligatorios');
+      void avisar('Categoría, nombre y precio son obligatorios');
       return;
     }
     if (selectedInsumos.length === 0) {
-      alert('Debe seleccionar al menos un insumo');
+      void avisar('Debe seleccionar al menos un insumo');
       return;
     }
 
@@ -189,7 +322,7 @@ const ManagerProductos = () => {
       setIsModalOpen(false);
       await loadData();
     } catch (e) {
-      alert(e?.message || 'No se pudo crear el producto');
+      void avisar(e?.message || 'No se pudo crear el producto');
     } finally {
       setSaving(false);
     }
@@ -197,32 +330,15 @@ const ManagerProductos = () => {
 
   return (
     <div className={styles.dashboard}>
-      <div
-        style={{
-          display: 'flex',
-          justifyContent: 'space-between',
-          alignItems: 'center',
-          marginBottom: '24px',
-        }}
-      >
-        <h1 className={styles.greeting}>Gestión de Productos</h1>
+      {avisoModal}
+      <div className={ui.pageHeader}>
+        <h1 className={`${styles.greeting} ${ui.pageTitle}`}>Gestión de Productos</h1>
         <button
           onClick={() => {
             resetForm();
             setIsModalOpen(true);
           }}
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: '8px',
-            padding: '12px 24px',
-            background: 'var(--color-primary)',
-            color: 'white',
-            border: 'none',
-            borderRadius: '8px',
-            cursor: 'pointer',
-            fontWeight: '600',
-          }}
+          className={`${ui.btn} ${ui.btnPrimary} ${ui.btnWithIcon}`}
         >
           <PlusIcon style={{ width: '20px', height: '20px' }} />
           Agregar Producto
@@ -230,82 +346,83 @@ const ManagerProductos = () => {
       </div>
 
       {error && (
-        <div
-          style={{
-            padding: '12px',
-            background: '#fee2e2',
-            color: '#dc2626',
-            borderRadius: '8px',
-            marginBottom: '16px',
-          }}
-        >
-          {error}
-        </div>
+        <div className={ui.alertError}>{error}</div>
       )}
 
       <div className={styles.contentSection}>
+        <div className={ui.filters}>
+          <label className={ui.filterField}>
+            <span className={ui.label}>Categoría</span>
+            <select
+              className={ui.control}
+              value={filtroCategoria}
+              onChange={(e) => setFiltroCategoria(e.target.value)}
+              aria-label="Filtrar productos por categoría"
+            >
+              <option value="">Todas las categorías</option>
+              {categorias.map((c) => (
+                <option key={c.id_categoria} value={c.id_categoria}>
+                  {c.nombre}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className={ui.filterField}>
+            <span className={ui.label}>Buscar por nombre</span>
+            <input
+              type="search"
+              className={ui.control}
+              value={busquedaNombre}
+              onChange={(e) => setBusquedaNombre(e.target.value)}
+              placeholder="Ej. kushiague, combo…"
+              aria-label="Buscar producto por nombre"
+            />
+          </label>
+          {(filtroCategoria || busquedaNombre.trim()) && (
+            <button
+              type="button"
+              className={`${ui.btn} ${ui.btnSubtle}`}
+              onClick={() => {
+                setFiltroCategoria('');
+                setBusquedaNombre('');
+              }}
+            >
+              Limpiar filtros
+            </button>
+          )}
+        </div>
+        <p className={ui.filterCount}>
+          {productosFiltrados.length} de {productos.length} productos
+        </p>
         <Table
           columns={columns}
-          data={productos}
+          data={productosFiltrados}
           rowKey="id_producto"
-          emptyMessage={loading ? 'Cargando productos...' : 'No hay productos registrados'}
+          emptyMessage={
+            loading
+              ? 'Cargando productos...'
+              : productos.length === 0
+                ? 'No hay productos registrados'
+                : 'Ningún producto coincide con la búsqueda'
+          }
         />
       </div>
 
       {isModalOpen && (
-        <div
-          style={{
-            position: 'fixed',
-            top: 0,
-            left: 0,
-            right: 0,
-            bottom: 0,
-            background: 'rgba(0, 0, 0, 0.5)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            zIndex: 1200,
-          }}
-        >
-          <div
-            style={{
-              background: 'white',
-              padding: '24px',
-              borderRadius: '8px',
-              width: '95%',
-              maxWidth: '900px',
-              maxHeight: '90vh',
-              overflow: 'auto',
-            }}
-          >
-            <h2 style={{ marginBottom: '20px' }}>Nuevo Producto</h2>
+        <div className={ui.modalOverlay}>
+          <div className={ui.modal}>
+            <h2 className={ui.modalTitle}>Nuevo Producto</h2>
             <form onSubmit={handleSubmit}>
-              <div
-                style={{
-                  display: 'grid',
-                  gridTemplateColumns: '1.2fr 0.8fr',
-                  gap: '16px',
-                  marginBottom: '20px',
-                }}
-              >
+              <div className={ui.formGrid}>
                 <div>
-                  <div style={{ marginBottom: '12px' }}>
-                    <label
-                      style={{ display: 'block', marginBottom: '6px', fontWeight: '600' }}
-                    >
-                      Categoría *
-                    </label>
+                  <div className={ui.field}>
+                    <label className={ui.label}>Categoría *</label>
                     <select
                       name="id_categoria"
                       value={form.id_categoria}
                       onChange={handleChange}
                       required
-                      style={{
-                        width: '100%',
-                        padding: '8px 12px',
-                        border: '1px solid #e0e0e0',
-                        borderRadius: '4px',
-                      }}
+                      className={ui.control}
                     >
                       <option value="">Selecciona una categoría</option>
                       {categorias.map((cat) => (
@@ -316,56 +433,34 @@ const ManagerProductos = () => {
                     </select>
                   </div>
 
-                  <div style={{ marginBottom: '12px' }}>
-                    <label
-                      style={{ display: 'block', marginBottom: '6px', fontWeight: '600' }}
-                    >
-                      Nombre *
-                    </label>
+                  <div className={ui.field}>
+                    <label className={ui.label}>Nombre *</label>
                     <input
                       type="text"
                       name="nombre"
                       value={form.nombre}
                       onChange={handleChange}
                       required
-                      style={{
-                        width: '100%',
-                        padding: '8px 12px',
-                        border: '1px solid #e0e0e0',
-                        borderRadius: '4px',
-                      }}
+                      className={ui.control}
                     />
                   </div>
 
-                  <div style={{ marginBottom: '12px' }}>
-                    <label
-                      style={{ display: 'block', marginBottom: '6px', fontWeight: '600' }}
-                    >
-                      Descripción
-                    </label>
+                  <div className={ui.field}>
+                    <label className={ui.label}>Descripción</label>
                     <textarea
                       name="descripcion"
                       value={form.descripcion}
                       onChange={handleChange}
                       rows={3}
-                      style={{
-                        width: '100%',
-                        padding: '8px 12px',
-                        border: '1px solid #e0e0e0',
-                        borderRadius: '4px',
-                        resize: 'vertical',
-                      }}
+                      className={ui.control}
+                      style={{ resize: 'vertical' }}
                     />
                   </div>
                 </div>
 
                 <div>
-                  <div style={{ marginBottom: '12px' }}>
-                    <label
-                      style={{ display: 'block', marginBottom: '6px', fontWeight: '600' }}
-                    >
-                      Precio *
-                    </label>
+                  <div className={ui.field}>
+                    <label className={ui.label}>Precio *</label>
                     <input
                       type="number"
                       step="0.01"
@@ -374,31 +469,17 @@ const ManagerProductos = () => {
                       value={form.precio}
                       onChange={handleChange}
                       required
-                      style={{
-                        width: '100%',
-                        padding: '8px 12px',
-                        border: '1px solid #e0e0e0',
-                        borderRadius: '4px',
-                      }}
+                      className={ui.control}
                     />
                   </div>
 
-                  <div style={{ marginBottom: '12px' }}>
-                    <label
-                      style={{ display: 'block', marginBottom: '6px', fontWeight: '600' }}
-                    >
-                      Estatus
-                    </label>
+                  <div className={ui.field}>
+                    <label className={ui.label}>Estatus</label>
                     <select
                       name="estatus"
                       value={form.estatus}
                       onChange={handleChange}
-                      style={{
-                        width: '100%',
-                        padding: '8px 12px',
-                        border: '1px solid #e0e0e0',
-                        borderRadius: '4px',
-                      }}
+                      className={ui.control}
                     >
                       <option value={1}>Activo</option>
                       <option value={0}>Inactivo</option>
@@ -408,30 +489,21 @@ const ManagerProductos = () => {
               </div>
 
               <h3 style={{ marginBottom: '8px' }}>Insumos del producto</h3>
-              <p style={{ marginBottom: '8px', fontSize: '0.9rem', color: '#6b7280' }}>
+              <p className={ui.helpText} style={{ marginBottom: '8px' }}>
                 Selecciona los insumos que componen el producto y define la cantidad y unidad de
                 medida.
               </p>
 
-              <div
-                style={{
-                  border: '1px solid #e5e7eb',
-                  borderRadius: '8px',
-                  overflow: 'hidden',
-                  maxHeight: '260px',
-                  overflowY: 'auto',
-                  marginBottom: '20px',
-                }}
-              >
-                <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.9rem' }}>
+              <div className={ui.tableBox} style={{ marginBottom: '20px' }}>
+                <table className={ui.simpleTable}>
                   <thead>
-                    <tr style={{ background: '#f3f4f6' }}>
-                      <th style={{ padding: '8px', textAlign: 'left' }}>Usar</th>
-                      <th style={{ padding: '8px', textAlign: 'left' }}>Nombre</th>
-                      <th style={{ padding: '8px', textAlign: 'left' }}>Categoría</th>
-                      <th style={{ padding: '8px', textAlign: 'left' }}>Stock</th>
-                      <th style={{ padding: '8px', textAlign: 'left' }}>Cantidad</th>
-                      <th style={{ padding: '8px', textAlign: 'left' }}>Unidad</th>
+                    <tr>
+                      <th>Usar</th>
+                      <th>Nombre</th>
+                      <th>Categoría</th>
+                      <th>Stock</th>
+                      <th>Cantidad</th>
+                      <th>Unidad</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -440,18 +512,18 @@ const ManagerProductos = () => {
                         (i) => i.id_insumo === insumo.id_insumo
                       );
                       return (
-                        <tr key={insumo.id_insumo} style={{ borderTop: '1px solid #e5e7eb' }}>
-                          <td style={{ padding: '6px 8px' }}>
+                        <tr key={insumo.id_insumo}>
+                          <td>
                             <input
                               type="checkbox"
                               checked={!!seleccionado}
                               onChange={() => handleToggleInsumo(insumo)}
                             />
                           </td>
-                          <td style={{ padding: '6px 8px' }}>{insumo.nombre}</td>
-                          <td style={{ padding: '6px 8px' }}>{insumo.categoria_nombre}</td>
-                          <td style={{ padding: '6px 8px' }}>{insumo.stock}</td>
-                          <td style={{ padding: '6px 8px' }}>
+                          <td>{insumo.nombre}</td>
+                          <td>{insumo.categoria_nombre}</td>
+                          <td>{insumo.stock}</td>
+                          <td>
                             <input
                               type="number"
                               step="0.01"
@@ -465,15 +537,11 @@ const ManagerProductos = () => {
                                   e.target.value
                                 )
                               }
-                              style={{
-                                width: '80px',
-                                padding: '4px 6px',
-                                border: '1px solid #e0e0e0',
-                                borderRadius: '4px',
-                              }}
+                              className={ui.control}
+                              style={{ width: '100px', padding: '8px 10px' }}
                             />
                           </td>
-                          <td style={{ padding: '6px 8px' }}>
+                          <td>
                             <input
                               type="text"
                               maxLength={50}
@@ -487,12 +555,8 @@ const ManagerProductos = () => {
                                 )
                               }
                               placeholder="ej. kg, pieza"
-                              style={{
-                                width: '100%',
-                                padding: '4px 6px',
-                                border: '1px solid #e0e0e0',
-                                borderRadius: '4px',
-                              }}
+                              className={ui.control}
+                              style={{ padding: '8px 10px' }}
                             />
                           </td>
                         </tr>
@@ -509,35 +573,21 @@ const ManagerProductos = () => {
                 </table>
               </div>
 
-              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '12px' }}>
+              <div className={ui.footerActions}>
                 <button
                   type="button"
                   onClick={() => {
                     setIsModalOpen(false);
                     resetForm();
                   }}
-                  style={{
-                    padding: '10px 20px',
-                    border: '1px solid #e0e0e0',
-                    borderRadius: '4px',
-                    background: 'white',
-                    cursor: 'pointer',
-                  }}
+                  className={`${ui.btn} ${ui.btnSubtle}`}
                 >
                   Cancelar
                 </button>
                 <button
                   type="submit"
                   disabled={saving}
-                  style={{
-                    padding: '10px 20px',
-                    border: 'none',
-                    borderRadius: '4px',
-                    background: 'var(--color-primary)',
-                    color: 'white',
-                    cursor: 'pointer',
-                    fontWeight: '600',
-                  }}
+                  className={`${ui.btn} ${ui.btnPrimary}`}
                 >
                   {saving ? 'Guardando...' : 'Guardar producto'}
                 </button>
@@ -548,145 +598,270 @@ const ManagerProductos = () => {
       )}
 
       {detailModalOpen && detalleProducto && (
-        <div
-          style={{
-            position: 'fixed',
-            top: 0,
-            left: 0,
-            right: 0,
-            bottom: 0,
-            background: 'rgba(0, 0, 0, 0.5)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            zIndex: 1200,
-          }}
-        >
-          <div
-            style={{
-              background: 'white',
-              padding: '24px',
-              borderRadius: '8px',
-              width: '95%',
-              maxWidth: '800px',
-              maxHeight: '90vh',
-              overflow: 'auto',
-            }}
-          >
-            <div
-              style={{
-                display: 'flex',
-                justifyContent: 'space-between',
-                alignItems: 'center',
-                marginBottom: '16px',
-              }}
-            >
-              <h2 style={{ margin: 0 }}>{detalleProducto.nombre}</h2>
+        <div className={ui.modalOverlay}>
+          <div className={ui.modal} style={{ width: 'min(860px, 100%)' }}>
+            <div className={ui.modalHeader}>
+              <h2 className={ui.modalTitle}>{detalleProducto.nombre}</h2>
               <button
                 type="button"
                 onClick={() => {
                   setDetailModalOpen(false);
                   setDetalleProducto(null);
                 }}
-                style={{
-                  padding: '6px 10px',
-                  borderRadius: '6px',
-                  border: '1px solid #e5e7eb',
-                  background: 'white',
-                  cursor: 'pointer',
-                  fontSize: '0.85rem',
-                }}
+                className={`${ui.btn} ${ui.btnSmall}`}
               >
                 Cerrar
               </button>
             </div>
 
-            <div
-              style={{
-                display: 'grid',
-                gridTemplateColumns: '1fr 1.2fr',
-                gap: '20px',
-                marginBottom: '16px',
-              }}
-            >
+            <div className={ui.detailGrid}>
               <div>
                 <img
                   src={
-                    detalleProducto.imagen
-                      ? `${apiClient.resolveApiBase()}/producto_imagen.php?id=${detalleProducto.id_producto}`
-                      : getPlaceholder('PRODUCT', 'MEDIUM')
+                    editPreviewUrl
+                      ? editPreviewUrl
+                      : detalleProducto.imagen_url
+                        ? detalleProducto.imagen_url
+                        : detalleProducto.imagen
+                          ? `${apiClient.resolveApiBase()}/producto_imagen.php?id=${detalleProducto.id_producto}`
+                          : getPlaceholder('PRODUCT', 'MEDIUM')
                   }
                   alt={detalleProducto.nombre}
-                  style={{
-                    width: '100%',
-                    height: 'auto',
-                    borderRadius: '8px',
-                    objectFit: 'cover',
-                    border: '1px solid #e5e7eb',
-                  }}
+                  className={ui.productImage}
                 />
               </div>
 
               <div>
-                <p style={{ marginBottom: '8px' }}>
+                <p className={ui.kv}>
                   <strong>Categoría:</strong>{' '}
                   {detalleProducto.categoria_nombre || 'Sin categoría'}
                 </p>
-                <p style={{ marginBottom: '8px' }}>
-                  <strong>Precio:</strong> ${Number(detalleProducto.precio).toFixed(2)}
-                </p>
-                <p style={{ marginBottom: '8px' }}>
-                  <strong>Estatus:</strong>{' '}
-                  {Number(detalleProducto.estatus) === 1 ? 'Activo' : 'Inactivo'}
-                </p>
-                {detalleProducto.descripcion && (
-                  <p style={{ marginTop: '12px' }}>
-                    <strong>Descripción:</strong> {detalleProducto.descripcion}
-                  </p>
-                )}
+
+                <div className={ui.field} style={{ marginBottom: '8px' }}>
+                  <label className={ui.label}>Nombre</label>
+                  <input
+                    type="text"
+                    name="nombre"
+                    value={editForm.nombre}
+                    onChange={handleEditDetalleChange}
+                    disabled={!isEditingDetalle}
+                    className={ui.control}
+                  />
+                </div>
+
+                <div className={ui.field} style={{ marginBottom: '8px' }}>
+                  <label className={ui.label}>Precio</label>
+                  <input
+                    type="number"
+                    step="0.01"
+                    min="0"
+                    name="precio"
+                    value={editForm.precio}
+                    onChange={handleEditDetalleChange}
+                    disabled={!isEditingDetalle}
+                    className={ui.control}
+                  />
+                </div>
+
+                <div className={ui.field} style={{ marginBottom: '8px' }}>
+                  <label className={ui.label}>Imagen</label>
+                  <input
+                    type="file"
+                    accept="image/*"
+                    onChange={handleEditDetalleFileChange}
+                    disabled={!isEditingDetalle}
+                  />
+                  {isEditingDetalle && (
+                    <p className={ui.helpText} style={{ marginTop: 6 }}>
+                      Se subirá a S3 y se guardará la URL en la base de datos.
+                    </p>
+                  )}
+                </div>
+
+                <div className={ui.field} style={{ marginBottom: '8px' }}>
+                  <label className={ui.label} htmlFor="detalle-estatus">
+                    Disponibilidad
+                  </label>
+                  <select
+                    id="detalle-estatus"
+                    name="estatus"
+                    value={editForm.estatus}
+                    onChange={handleEditDetalleChange}
+                    disabled={!isEditingDetalle}
+                    className={ui.control}
+                  >
+                    <option value="1">Activo</option>
+                    <option value="0">Inhabilitado</option>
+                  </select>
+                  {isEditingDetalle && (
+                    <p className={ui.helpText} style={{ marginTop: 6 }}>
+                      Un producto inhabilitado no aparece en la carta ni al crear pedidos.
+                    </p>
+                  )}
+                </div>
               </div>
             </div>
 
+            <div className={ui.field}>
+              <label className={ui.label} htmlFor="detalle-descripcion">
+                Descripción
+              </label>
+              <textarea
+                id="detalle-descripcion"
+                name="descripcion"
+                value={editForm.descripcion}
+                onChange={handleEditDetalleChange}
+                disabled={!isEditingDetalle}
+                rows={4}
+                maxLength={1000}
+                className={ui.control}
+                style={{ resize: 'vertical', minHeight: '96px' }}
+                placeholder={isEditingDetalle ? 'Escribe la descripción del producto' : 'Sin descripción'}
+              />
+            </div>
+
             <h3 style={{ marginBottom: '8px' }}>Lista de ingredientes</h3>
-            <div
-              style={{
-                border: '1px solid #e5e7eb',
-                borderRadius: '8px',
-                overflow: 'hidden',
-                maxHeight: '260px',
-                overflowY: 'auto',
-              }}
-            >
-              <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.9rem' }}>
+            {isEditingDetalle && (
+              <div style={{ marginBottom: 10, display: 'flex', gap: 10, alignItems: 'flex-end', flexWrap: 'wrap' }}>
+                <div className={ui.field} style={{ marginBottom: 0, minWidth: 260 }}>
+                  <label className={ui.label}>Agregar ingrediente</label>
+                  <select
+                    className={ui.control}
+                    value={nuevoIngredienteId}
+                    onChange={(e) => setNuevoIngredienteId(e.target.value)}
+                  >
+                    <option value="">— Selecciona insumo —</option>
+                    {insumos
+                      .filter((i) => !selectedInsumos.some((s) => Number(s.id_insumo) === Number(i.id_insumo)))
+                      .map((i) => (
+                        <option key={i.id_insumo} value={i.id_insumo}>
+                          {i.nombre}
+                        </option>
+                      ))}
+                  </select>
+                </div>
+                <button
+                  type="button"
+                  className={`${ui.btn} ${ui.btnSubtle}`}
+                  disabled={!nuevoIngredienteId}
+                  onClick={() => {
+                    const ins = insumos.find((x) => String(x.id_insumo) === String(nuevoIngredienteId));
+                    if (!ins) return;
+                    handleToggleInsumo(ins);
+                    setNuevoIngredienteId('');
+                  }}
+                >
+                  Agregar
+                </button>
+              </div>
+            )}
+            <div className={ui.tableBox}>
+              <table className={ui.simpleTable}>
                 <thead>
-                  <tr style={{ background: '#f3f4f6' }}>
-                    <th style={{ padding: '8px', textAlign: 'left' }}>Ingrediente</th>
-                    <th style={{ padding: '8px', textAlign: 'left' }}>Insumo base</th>
-                    <th style={{ padding: '8px', textAlign: 'left' }}>Cantidad</th>
-                    <th style={{ padding: '8px', textAlign: 'left' }}>Unidad</th>
+                  <tr>
+                    <th>Ingrediente</th>
+                    <th>Cantidad</th>
+                    <th>Unidad</th>
+                    {isEditingDetalle ? <th /> : null}
                   </tr>
                 </thead>
                 <tbody>
-                  {(detalleProducto.ingredientes || []).map((ing) => (
-                    <tr key={ing.id_ingrediente} style={{ borderTop: '1px solid #e5e7eb' }}>
-                      <td style={{ padding: '6px 8px' }}>
-                        {ing.ingrediente_nombre || ing.insumo_nombre}
-                      </td>
-                      <td style={{ padding: '6px 8px' }}>{ing.insumo_nombre}</td>
-                      <td style={{ padding: '6px 8px' }}>{ing.cantidad}</td>
-                      <td style={{ padding: '6px 8px' }}>{ing.unidad_medida || '-'}</td>
-                    </tr>
-                  ))}
-                  {(!detalleProducto.ingredientes ||
-                    detalleProducto.ingredientes.length === 0) && (
+                  {(isEditingDetalle ? selectedInsumos : detalleProducto.ingredientes || []).map((row) => {
+                    const isEditRow = isEditingDetalle;
+                    const idInsumo = isEditRow ? Number(row.id_insumo) : Number(row.id_insumo);
+                    const sel = isEditRow
+                      ? row
+                      : selectedInsumos.find((x) => Number(x.id_insumo) === idInsumo);
+                    const insumoNombre =
+                      insumos.find((x) => Number(x.id_insumo) === idInsumo)?.nombre ||
+                      (row.ingrediente_nombre || row.insumo_nombre || `ID ${idInsumo}`);
+                    const cantidadView = isEditRow ? sel?.cantidad : row.cantidad;
+                    const unidadView = isEditRow ? sel?.unidad_medida : row.unidad_medida;
+                    return (
+                      <tr key={isEditRow ? `edit-${idInsumo}` : row.id_ingrediente}>
+                        <td>{insumoNombre}</td>
+                        <td>
+                          {isEditingDetalle ? (
+                            <input
+                              type="number"
+                              step="0.01"
+                              min="0"
+                              value={sel?.cantidad ?? ''}
+                              onChange={(e) => handleInsumoDetailChange(idInsumo, 'cantidad', e.target.value)}
+                              className={ui.control}
+                              style={{ width: '110px', padding: '8px 10px' }}
+                            />
+                          ) : (
+                            cantidadView
+                          )}
+                        </td>
+                        <td>
+                          {isEditingDetalle ? (
+                            <input
+                              type="text"
+                              maxLength={50}
+                              value={sel?.unidad_medida ?? ''}
+                              onChange={(e) =>
+                                handleInsumoDetailChange(idInsumo, 'unidad_medida', e.target.value)
+                              }
+                              placeholder="ej. kg, pieza"
+                              className={ui.control}
+                              style={{ padding: '8px 10px' }}
+                            />
+                          ) : (
+                            unidadView || '-'
+                          )}
+                        </td>
+                        {isEditingDetalle ? (
+                          <td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
+                            <button
+                              type="button"
+                              className={`${ui.btn} ${ui.btnSubtle}`}
+                              onClick={() => {
+                                const ins = insumos.find((x) => Number(x.id_insumo) === idInsumo);
+                                if (!ins) {
+                                  setSelectedInsumos((prev) => prev.filter((p) => Number(p.id_insumo) !== idInsumo));
+                                  return;
+                                }
+                                handleToggleInsumo(ins);
+                              }}
+                            >
+                              Quitar
+                            </button>
+                          </td>
+                        ) : null}
+                      </tr>
+                    );
+                  })}
+                  {((isEditingDetalle ? selectedInsumos.length === 0 : !detalleProducto.ingredientes || detalleProducto.ingredientes.length === 0)) && (
                     <tr>
-                      <td colSpan={4} style={{ padding: '12px', textAlign: 'center' }}>
+                      <td colSpan={isEditingDetalle ? 4 : 3} style={{ padding: '12px', textAlign: 'center' }}>
                         No hay ingredientes registrados para este producto.
                       </td>
                     </tr>
                   )}
                 </tbody>
               </table>
+            </div>
+
+            <div className={ui.footerActions}>
+              <button
+                type="button"
+                onClick={() => setIsEditingDetalle((prev) => !prev)}
+                className={`${ui.btn} ${ui.btnSubtle}`}
+              >
+                {isEditingDetalle ? 'Cancelar edición' : 'Editar producto'}
+              </button>
+              {isEditingDetalle && (
+                <button
+                  type="button"
+                  onClick={handleGuardarEdicionDetalle}
+                  disabled={saving}
+                  className={`${ui.btn} ${ui.btnPrimary}`}
+                >
+                  {saving ? 'Guardando...' : 'Guardar cambios'}
+                </button>
+              )}
             </div>
           </div>
         </div>

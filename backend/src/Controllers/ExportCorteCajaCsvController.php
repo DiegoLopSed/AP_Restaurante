@@ -156,6 +156,20 @@ class ExportCorteCajaCsvController {
                 $this->csvEscape('Postres vendidos (uds., categoría ' . $idCatPostre . ')'),
                 $this->csvEscape((int)($resumen['total_unidades_postres'] ?? 0)),
             ]);
+            $idCatBebida = (int)($resumen['id_categoria_bebida'] ?? 12);
+            $out[] = implode(',', [
+                $this->csvEscape('Bebidas vendidas (uds., categoría ' . $idCatBebida . ')'),
+                $this->csvEscape((int)($resumen['total_unidades_bebidas'] ?? 0)),
+            ]);
+            $nombreKushiaguesQueso = (string)($resumen['nombre_producto_kushiagues_queso'] ?? 'Kushiagues de Queso');
+            $out[] = implode(',', [
+                $this->csvEscape($nombreKushiaguesQueso . ' (uds.)'),
+                $this->csvEscape((int)($resumen['total_unidades_kushiagues_queso'] ?? 0)),
+            ]);
+            $out[] = implode(',', [
+                $this->csvEscape('Arroz Yakimeshi, todas las variantes (uds.)'),
+                $this->csvEscape((int)($resumen['total_unidades_arroz_yakimeshi'] ?? 0)),
+            ]);
             $nombresRp = $resumen['nombres_insumo_res_pollo'] ?? ['Filete de Res', 'Pechuga de Pollo'];
             $out[] = implode(',', [
                 $this->csvEscape('Productos con res/pollo (uds.; ingrediente insumo: ' . implode(', ', array_map('strval', (array)$nombresRp)) . ')'),
@@ -199,6 +213,40 @@ class ExportCorteCajaCsvController {
             ]);
             $out[] = ''; // línea en blanco
 
+            $porBebida = $reporte['por_bebida'] ?? [];
+            $out[] = implode(',', [
+                $this->csvEscape('Por bebida (categoría 12)'),
+                $this->csvEscape('id_producto'),
+                $this->csvEscape('nombre'),
+                $this->csvEscape('unidades'),
+            ]);
+            foreach ($porBebida as $pb) {
+                $out[] = implode(',', [
+                    '',
+                    $this->csvEscape((string)($pb['id_producto'] ?? '')),
+                    $this->csvEscape((string)($pb['nombre_producto'] ?? '')),
+                    $this->csvEscape((string)($pb['unidades'] ?? 0)),
+                ]);
+            }
+            $out[] = '';
+
+            $porArroz = $reporte['por_arroz_yakimeshi'] ?? [];
+            $out[] = implode(',', [
+                $this->csvEscape('Por Arroz Yakimeshi'),
+                $this->csvEscape('id_producto'),
+                $this->csvEscape('nombre'),
+                $this->csvEscape('unidades'),
+            ]);
+            foreach ($porArroz as $pa) {
+                $out[] = implode(',', [
+                    '',
+                    $this->csvEscape((string)($pa['id_producto'] ?? '')),
+                    $this->csvEscape((string)($pa['nombre_producto'] ?? '')),
+                    $this->csvEscape((string)($pa['unidades'] ?? 0)),
+                ]);
+            }
+            $out[] = '';
+
             $porRep = $reporte['por_repartidor'] ?? [];
             $out[] = implode(',', [
                 $this->csvEscape('Por repartidor (pedidos con cargo de envío > 0)'),
@@ -233,6 +281,8 @@ class ExportCorteCajaCsvController {
                 $this->csvEscape('producto'),
                 $this->csvEscape('cantidad'),
                 $this->csvEscape('subtotal'),
+                $this->csvEscape('tiene_nota'),
+                $this->csvEscape('notas'),
             ]);
 
             foreach ($pedidos as $p) {
@@ -252,6 +302,8 @@ class ExportCorteCajaCsvController {
                         '',
                         '',
                         '',
+                        $this->csvEscape((string)($p['tiene_nota'] ?? 0)),
+                        $this->csvEscape($p['notas'] ?? ''),
                     ]);
                     continue;
                 }
@@ -271,6 +323,8 @@ class ExportCorteCajaCsvController {
                         $this->csvEscape($l['nombre_producto'] ?? ''),
                         $this->csvEscape($l['cantidad'] ?? ''),
                         $this->csvEscape($l['subtotal'] ?? 0),
+                        $this->csvEscape((string)($p['tiene_nota'] ?? 0)),
+                        $this->csvEscape($p['notas'] ?? ''),
                     ]);
                 }
             }

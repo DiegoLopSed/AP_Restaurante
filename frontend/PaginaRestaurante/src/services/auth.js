@@ -8,6 +8,18 @@ export async function login({ correo, contrasena }) {
   return res.data; // { token, usuario }
 }
 
+/** Cambio de contraseña (colaborador autenticado; requiere contraseña actual). */
+export async function cambiarContrasenaColaborador({ contrasenaActual, contrasenaNueva }) {
+  const res = await apiClient.post('/colaborador_password.php', {
+    contrasena_actual: contrasenaActual,
+    contrasena_nueva: contrasenaNueva,
+  });
+  if (!res?.success) {
+    throw new Error(res?.message || 'No se pudo cambiar la contraseña');
+  }
+  return res;
+}
+
 /** Login para clientes frecuentes (correo o teléfono + contraseña) */
 export async function loginCliente({ correoOTelefono, contrasena }) {
   const res = await apiClient.post('/clientes/login.php', {

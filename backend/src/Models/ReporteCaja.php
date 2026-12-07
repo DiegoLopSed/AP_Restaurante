@@ -7,6 +7,7 @@
 namespace App\Models;
 
 require_once __DIR__ . '/../../config/database.php';
+require_once __DIR__ . '/PedidoPago.php';
 
 class ReporteCaja {
     private $db;
@@ -16,6 +17,13 @@ class ReporteCaja {
 
     /** Categoría de postres (unidades en resumen del corte) */
     private const CATEGORIA_POSTRE = 8;
+
+    /** Categoría de bebidas (unidades en resumen del corte) */
+    private const CATEGORIA_BEBIDA = 12;
+
+    /** Producto contado de forma individual en el resumen del corte */
+    private const NOMBRE_PRODUCTO_KUSHIAGUES_QUESO = 'Kushiagues de Queso';
+    private const PATRON_ARROZ_YAKIMESHI = '%Arroz Yakimeshi%';
 
     /**
      * Insumos/ingredientes cuyos productos asociados se cuentan como "res/pollo" en el corte.
@@ -45,13 +53,40 @@ class ReporteCaja {
         $condStatus = $finalizados ? ' AND p.status = 1 ' : ' ';
 
         try {
-            // Resumen general (id_metodo_pago 1=efectivo, 2=tarjeta; otros = transferencia u otros)
+            // Resumen: pago único vía id_metodo_pago; pago dividido vía pedido_pago
             $sqlResumen = "SELECT
                     COUNT(*) AS num_pedidos,
                     COALESCE(SUM(p.total), 0) AS total_ventas,
-                    COALESCE(SUM(CASE WHEN mp.id_metodo_pago = 1 THEN p.total ELSE 0 END), 0) AS total_efectivo,
-                    COALESCE(SUM(CASE WHEN mp.id_metodo_pago = 2 THEN p.total ELSE 0 END), 0) AS total_tarjeta,
-                    COALESCE(SUM(CASE WHEN mp.id_metodo_pago IS NOT NULL AND mp.id_metodo_pago NOT IN (1, 2) THEN p.total ELSE 0 END), 0) AS total_transferencia,
+                    COALESCE(SUM(
+                      CASE
+                        WHEN COALESCE(p.pago_dividido, 0) = 1 THEN (
+                          SELECT COALESCE(SUM(pp.monto), 0) FROM pedido_pago pp
+                          WHERE pp.id_pedido = p.id_pedido AND pp.id_metodo_pago = 1
+                        )
+                        WHEN mp.id_metodo_pago = 1 THEN p.total
+                        ELSE 0
+                      END
+                    ), 0) AS total_efectivo,
+                    COALESCE(SUM(
+                      CASE
+                        WHEN COALESCE(p.pago_dividido, 0) = 1 THEN (
+                          SELECT COALESCE(SUM(pp.monto), 0) FROM pedido_pago pp
+                          WHERE pp.id_pedido = p.id_pedido AND pp.id_metodo_pago = 2
+                        )
+                        WHEN mp.id_metodo_pago = 2 THEN p.total
+                        ELSE 0
+                      END
+                    ), 0) AS total_tarjeta,
+                    COALESCE(SUM(
+                      CASE
+                        WHEN COALESCE(p.pago_dividido, 0) = 1 THEN (
+                          SELECT COALESCE(SUM(pp.monto), 0) FROM pedido_pago pp
+                          WHERE pp.id_pedido = p.id_pedido AND pp.id_metodo_pago NOT IN (1, 2)
+                        )
+                        WHEN mp.id_metodo_pago IS NOT NULL AND mp.id_metodo_pago NOT IN (1, 2) THEN p.total
+                        ELSE 0
+                      END
+                    ), 0) AS total_transferencia,
                     COALESCE(SUM(p.costo_envio), 0) AS total_costo_envio,
                     SUM(CASE WHEN p.id_colaborador_repartidor IS NOT NULL THEN 1 ELSE 0 END) AS num_envios_con_repartidor
                 FROM pedido p
@@ -95,6 +130,84 @@ class ReporteCaja {
             $stmtPostres->execute();
             $rowPostres = $stmtPostres->fetch() ?: [];
             $totalUnidadesPostres = (int)($rowPostres['total_unidades_postres'] ?? 0);
+
+            $sqlBebidas = "SELECT COALESCE(SUM(pp.cantidad), 0) AS total_unidades_bebidas
+                FROM pedido_producto pp
+                INNER JOIN pedido p ON p.id_pedido = pp.id_pedido
+                INNER JOIN productos pr ON pr.id_producto = pp.id_producto
+                WHERE DATE(p.hora_entrada) = ? {$condStatus}
+                  AND pr.id_categoria = ?";
+            $stmtBebidas = $this->db->prepare($sqlBebidas);
+            $stmtBebidas->bindValue(1, $fechaYmd, \PDO::PARAM_STR);
+            $stmtBebidas->bindValue(2, self::CATEGORIA_BEBIDA, \PDO::PARAM_INT);
+            $stmtBebidas->execute();
+            $rowBebidas = $stmtBebidas->fetch() ?: [];
+            $totalUnidadesBebidas = (int)($rowBebidas['total_unidades_bebidas'] ?? 0);
+
+            $sqlPorBebida = "SELECT
+                    pr.id_producto,
+                    pr.nombre AS nombre_producto,
+                    COALESCE(SUM(pp.cantidad), 0) AS unidades
+                FROM pedido_producto pp
+                INNER JOIN pedido p ON p.id_pedido = pp.id_pedido
+                INNER JOIN productos pr ON pr.id_producto = pp.id_producto
+                WHERE DATE(p.hora_entrada) = ? {$condStatus}
+                  AND pr.id_categoria = ?
+                GROUP BY pr.id_producto, pr.nombre
+                ORDER BY unidades DESC, pr.nombre ASC";
+            $stmtPorBebida = $this->db->prepare($sqlPorBebida);
+            $stmtPorBebida->bindValue(1, $fechaYmd, \PDO::PARAM_STR);
+            $stmtPorBebida->bindValue(2, self::CATEGORIA_BEBIDA, \PDO::PARAM_INT);
+            $stmtPorBebida->execute();
+            $porBebidaRows = $stmtPorBebida->fetchAll() ?: [];
+            $porBebida = [];
+            foreach ($porBebidaRows as $rb) {
+                $porBebida[] = [
+                    'id_producto' => (int)($rb['id_producto'] ?? 0),
+                    'nombre_producto' => (string)($rb['nombre_producto'] ?? ''),
+                    'unidades' => (int)($rb['unidades'] ?? 0),
+                ];
+            }
+
+            $sqlKushiaguesQueso = "SELECT COALESCE(SUM(pp.cantidad), 0) AS total_unidades_kushiagues_queso
+                FROM pedido_producto pp
+                INNER JOIN pedido p ON p.id_pedido = pp.id_pedido
+                INNER JOIN productos pr ON pr.id_producto = pp.id_producto
+                WHERE DATE(p.hora_entrada) = ? {$condStatus}
+                  AND TRIM(pr.nombre) = ?";
+            $stmtKushiaguesQueso = $this->db->prepare($sqlKushiaguesQueso);
+            $stmtKushiaguesQueso->bindValue(1, $fechaYmd, \PDO::PARAM_STR);
+            $stmtKushiaguesQueso->bindValue(2, self::NOMBRE_PRODUCTO_KUSHIAGUES_QUESO, \PDO::PARAM_STR);
+            $stmtKushiaguesQueso->execute();
+            $rowKushiaguesQueso = $stmtKushiaguesQueso->fetch() ?: [];
+            $totalUnidadesKushiaguesQueso = (int)($rowKushiaguesQueso['total_unidades_kushiagues_queso'] ?? 0);
+
+            $sqlPorArrozYakimeshi = "SELECT
+                    pr.id_producto,
+                    pr.nombre AS nombre_producto,
+                    COALESCE(SUM(pp.cantidad), 0) AS unidades
+                FROM pedido_producto pp
+                INNER JOIN pedido p ON p.id_pedido = pp.id_pedido
+                INNER JOIN productos pr ON pr.id_producto = pp.id_producto
+                WHERE DATE(p.hora_entrada) = ? {$condStatus}
+                  AND pr.nombre LIKE ?
+                GROUP BY pr.id_producto, pr.nombre
+                ORDER BY unidades DESC, pr.nombre ASC";
+            $stmtPorArroz = $this->db->prepare($sqlPorArrozYakimeshi);
+            $stmtPorArroz->bindValue(1, $fechaYmd, \PDO::PARAM_STR);
+            $stmtPorArroz->bindValue(2, self::PATRON_ARROZ_YAKIMESHI, \PDO::PARAM_STR);
+            $stmtPorArroz->execute();
+            $porArrozYakimeshi = [];
+            $totalUnidadesArrozYakimeshi = 0;
+            foreach ($stmtPorArroz->fetchAll() ?: [] as $ra) {
+                $unidades = (int)($ra['unidades'] ?? 0);
+                $totalUnidadesArrozYakimeshi += $unidades;
+                $porArrozYakimeshi[] = [
+                    'id_producto' => (int)($ra['id_producto'] ?? 0),
+                    'nombre_producto' => (string)($ra['nombre_producto'] ?? ''),
+                    'unidades' => $unidades,
+                ];
+            }
 
             // Conteo por ingrediente: si un producto tiene ambos (res y pollo), debe contar ambas unidades (doble).
             $nombreRes = 'Filete de Res';
@@ -171,6 +284,7 @@ class ReporteCaja {
                     p.nombre_cliente,
                     TRIM(COALESCE(p.nombre_mesero, '')) AS nombre_mesero,
                     p.id_metodo_pago,
+                    p.pago_dividido,
                     mp.nombre_metodo AS metodo_pago_nombre,
                     p.status,
                     p.total,
@@ -178,7 +292,9 @@ class ReporteCaja {
                     p.id_colaborador_repartidor,
                     TRIM(CONCAT(COALESCE(rep.nombre, ''), ' ', COALESCE(rep.apellido, ''))) AS nombre_repartidor,
                     p.hora_entrada,
-                    p.hora_salida
+                    p.hora_salida,
+                    p.tiene_nota,
+                    p.notas
                 FROM pedido p
                 LEFT JOIN metodo_pago mp ON mp.id_metodo_pago = p.id_metodo_pago
                 LEFT JOIN colaboradores rep ON rep.id_colaborador = p.id_colaborador_repartidor
@@ -189,6 +305,16 @@ class ReporteCaja {
             $stmtPedidos->bindValue(':fechaYmd', $fechaYmd, \PDO::PARAM_STR);
             $stmtPedidos->execute();
             $pedidos = $stmtPedidos->fetchAll();
+
+            $ppModel = new PedidoPago();
+            $idsPedidos = array_map(static fn($p) => (int)($p['id_pedido'] ?? 0), $pedidos);
+            $pagosPorPedido = $ppModel->getGroupedByPedidoIds($idsPedidos);
+            foreach ($pedidos as &$pRow) {
+                $idP = (int)($pRow['id_pedido'] ?? 0);
+                $pRow['pago_dividido'] = (int)($pRow['pago_dividido'] ?? 0);
+                $pRow['pagos'] = $pagosPorPedido[$idP] ?? [];
+            }
+            unset($pRow);
 
             $mapPedidos = [];
             foreach ($pedidos as &$p) {
@@ -307,6 +433,11 @@ class ReporteCaja {
                     'categorias_maki_ids' => self::CATEGORIAS_MAKI,
                     'total_unidades_postres' => $totalUnidadesPostres,
                     'id_categoria_postre' => self::CATEGORIA_POSTRE,
+                    'total_unidades_bebidas' => $totalUnidadesBebidas,
+                    'id_categoria_bebida' => self::CATEGORIA_BEBIDA,
+                    'total_unidades_kushiagues_queso' => $totalUnidadesKushiaguesQueso,
+                    'nombre_producto_kushiagues_queso' => self::NOMBRE_PRODUCTO_KUSHIAGUES_QUESO,
+                    'total_unidades_arroz_yakimeshi' => $totalUnidadesArrozYakimeshi,
                     'total_unidades_res_pollo_doble' => $totalUnidadesResPolloDoble,
                     'total_unidades_res' => $totalUnidadesRes,
                     'total_unidades_pollo' => $totalUnidadesPollo,
@@ -314,6 +445,8 @@ class ReporteCaja {
                 ],
                 'por_mesero' => $porMesero,
                 'por_repartidor' => $porRepartidor,
+                'por_bebida' => $porBebida,
+                'por_arroz_yakimeshi' => $porArrozYakimeshi,
                 'pedidos' => $pedidos,
             ];
         } catch (\PDOException $e) {

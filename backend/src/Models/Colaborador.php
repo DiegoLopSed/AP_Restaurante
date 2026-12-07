@@ -64,6 +64,9 @@ class Colaborador {
         $telefono = trim((string)$input['telefono']);
         $posicion = trim((string)($input['cargo'] ?? $input['posicion'] ?? ''));
         $esRepartidor = !empty($input['es_repartidor']) ? 1 : 0;
+        if ($esRepartidor === 0 && stripos($posicion, 'repartidor') !== false) {
+            $esRepartidor = 1;
+        }
 
         $this->db->beginTransaction();
 
@@ -156,9 +159,11 @@ class Colaborador {
         $correo = strtolower(trim((string)($input['email'] ?? $input['correo'] ?? '')));
         $telefono = trim((string)$input['telefono']);
         $posicion = trim((string)($input['cargo'] ?? $input['posicion'] ?? ''));
-        $esRepartidor = array_key_exists('es_repartidor', $input)
-            ? (!empty($input['es_repartidor']) ? 1 : 0)
-            : null;
+        if (array_key_exists('es_repartidor', $input)) {
+            $esRepartidor = !empty($input['es_repartidor']) ? 1 : 0;
+        } else {
+            $esRepartidor = stripos($posicion, 'repartidor') !== false ? 1 : 0;
+        }
 
         // Existe
         $stmt = $this->db->prepare("SELECT id_colaborador FROM colaboradores WHERE id_colaborador = ?");
@@ -174,21 +179,12 @@ class Colaborador {
             throw new \Exception("Ya existe otro colaborador con ese email");
         }
 
-        if ($esRepartidor !== null) {
-            $stmt = $this->db->prepare(
-                "UPDATE colaboradores
-                 SET nombre = ?, apellido = ?, telefono = ?, correo = ?, posicion = ?, es_repartidor = ?
-                 WHERE id_colaborador = ?"
-            );
-            $stmt->execute([$nombre, $apellido, $telefono, $correo, $posicion, $esRepartidor, $id]);
-        } else {
-            $stmt = $this->db->prepare(
-                "UPDATE colaboradores
-                 SET nombre = ?, apellido = ?, telefono = ?, correo = ?, posicion = ?
-                 WHERE id_colaborador = ?"
-            );
-            $stmt->execute([$nombre, $apellido, $telefono, $correo, $posicion, $id]);
-        }
+        $stmt = $this->db->prepare(
+            "UPDATE colaboradores
+             SET nombre = ?, apellido = ?, telefono = ?, correo = ?, posicion = ?, es_repartidor = ?
+             WHERE id_colaborador = ?"
+        );
+        $stmt->execute([$nombre, $apellido, $telefono, $correo, $posicion, $esRepartidor, $id]);
 
         return [
             'success' => true,

@@ -1,6 +1,7 @@
 import { useState, useEffect, useMemo } from 'react';
 import styles from '../../assets/css/ManagerDashboard.module.css';
 import Table from '../../components/Table';
+import { useAvisoSistema } from '../../components/AvisoSistema';
 import { 
   fetchCategorias, 
   createCategoria, 
@@ -10,6 +11,7 @@ import {
 import { PlusIcon, PencilIcon, TrashIcon } from '@heroicons/react/24/outline';
 
 const Categorias = () => {
+  const { avisar, confirmar, avisoModal } = useAvisoSistema();
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [categorias, setCategorias] = useState([]);
@@ -90,14 +92,18 @@ const Categorias = () => {
   };
 
   const handleDelete = async (id) => {
-    if (!window.confirm('¿Está seguro de que desea eliminar esta categoría?')) {
+    if (!(await confirmar('¿Está seguro de que desea eliminar esta categoría?', {
+      titulo: 'Eliminar categoría',
+      confirmarTexto: 'Eliminar',
+      tono: 'peligro',
+    }))) {
       return;
     }
     try {
       await deleteCategoria(id);
       await loadData();
     } catch (err) {
-      alert(err?.message || 'Error al eliminar categoría');
+      void avisar(err?.message || 'Error al eliminar categoría');
     }
   };
 
@@ -121,12 +127,13 @@ const Categorias = () => {
       setFormData({ nombre: '', descripcion: '', tipo_categoria: 'producto' });
       await loadData();
     } catch (err) {
-      alert(err?.message || 'Error al guardar categoría');
+      void avisar(err?.message || 'Error al guardar categoría');
     }
   };
 
   return (
     <div className={styles.dashboard}>
+      {avisoModal}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '24px' }}>
         <h1 className={styles.greeting}>Gestión de Categorías</h1>
         <button

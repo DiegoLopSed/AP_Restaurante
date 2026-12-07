@@ -21,6 +21,52 @@ class ImpresoraTermicaEscPos {
         return 'Envio domicilio $' . number_format($costoEnvio, 2, '.', '');
     }
 
+    private static function nombreMetodoPagoPorId(int $id): string {
+        return match ($id) {
+            1 => 'Efectivo',
+            2 => 'Tarjeta',
+            3 => 'Transferencia',
+            default => 'Otro',
+        };
+    }
+
+    /**
+     * @return list<string> Líneas ESC/POS para la sección de pago (sin prefijo "Pago:").
+     */
+    private static function lineasPagoComanda(array $pedido): array {
+        $pagos = [];
+        if (isset($pedido['pagos']) && is_array($pedido['pagos'])) {
+            foreach ($pedido['pagos'] as $p) {
+                $monto = (float)($p['monto'] ?? 0);
+                if ($monto <= 0) {
+                    continue;
+                }
+                $idMp = (int)($p['id_metodo_pago'] ?? 0);
+                $nombre = trim((string)($p['nombre_metodo'] ?? ''));
+                if ($nombre === '') {
+                    $nombre = self::nombreMetodoPagoPorId($idMp);
+                }
+                $pagos[] = ['nombre' => $nombre, 'monto' => $monto];
+            }
+        }
+
+        $dividido = (int)($pedido['pago_dividido'] ?? 0) === 1 && count($pagos) > 0;
+        if ($dividido) {
+            $out = ['Pago dividido:'];
+            foreach ($pagos as $p) {
+                $montoStr = '$' . number_format($p['monto'], 2, '.', '');
+                $out[] = '  ' . $p['nombre'] . ': ' . $montoStr;
+            }
+            return $out;
+        }
+
+        $pago = trim((string)($pedido['metodo_pago_nombre'] ?? ''));
+        if ($pago === '') {
+            $pago = self::nombreMetodoPagoPorId((int)($pedido['id_metodo_pago'] ?? 1));
+        }
+        return [$pago];
+    }
+
     /**
      * Conecta por TCP y escribe bytes en crudo (RAW / JetDirect).
      *
@@ -93,12 +139,9 @@ class ImpresoraTermicaEscPos {
         $tipoEntrega = self::textoParaImpresora(self::tipoEntrega($pedido));
         $repartidor = self::textoParaImpresora(self::nombreRepartidor($pedido));
         $notas = self::textoParaImpresora(trim((string)($pedido['notas'] ?? '')));
+        $numeroComandaDia = (int)($pedido['numero_comanda_dia'] ?? 0);
 
-        $pago = trim((string)($pedido['metodo_pago_nombre'] ?? ''));
-        if ($pago === '') {
-            $pago = ((int)($pedido['id_metodo_pago'] ?? 1) === 2) ? 'Tarjeta' : 'Efectivo';
-        }
-        $pago = self::textoParaImpresora($pago);
+        $lineasPago = self::lineasPagoComanda($pedido);
 
         $buf = '';
         $buf .= "\x1B\x40"; // Init
@@ -114,12 +157,24 @@ class ImpresoraTermicaEscPos {
         $buf .= $mesero !== '' ? ('Mesero: ' . $mesero . "\n") : '';
         $buf .= 'Entrega: ' . $tipoEntrega . "\n";
         $buf .= 'Repartidor: ' . $repartidor . "\n";
-        $buf .= 'Pago: ' . $pago . "\n";
+        $esPagoDividido = (int)($pedido['pago_dividido'] ?? 0) === 1;
+        if ($esPagoDividido) {
+            foreach ($lineasPago as $lineaPago) {
+                $buf .= self::textoParaImpresora($lineaPago) . "\n";
+            }
+        } else {
+            $buf .= 'Pago: ' . self::textoParaImpresora($lineasPago[0] ?? 'Efectivo') . "\n";
+        }
         $buf .= date('d/m/Y H:i') . "\n";
         $buf .= str_repeat('-', $w) . "\n";
+        if ($numeroComandaDia > 0) {
+            $buf .= self::textoParaImpresora('COMANDA DEL DIA #' . $numeroComandaDia) . "\n";
+        }
         if ($notas !== '') {
             $buf .= "NOTAS\n";
             $buf .= $notas . "\n";
+        }
+        if ($numeroComandaDia > 0 || $notas !== '') {
             $buf .= str_repeat('-', $w) . "\n";
         }
 

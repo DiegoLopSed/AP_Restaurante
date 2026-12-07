@@ -139,6 +139,49 @@ class ExportCorteCajaPdfController {
                 $htmlPorRep .= '</tbody></table>';
             }
 
+            $porBebidaRows = $reporte['por_bebida'] ?? [];
+            $htmlPorBebida = '';
+            $htmlPorBebida .= '<h2 style="font-size:14px;margin:16px 0 8px">Bebidas vendidas (categoría 12) — total '
+                . $this->esc((string)(int)($resumen['total_unidades_bebidas'] ?? 0))
+                . ' uds.</h2>';
+            if (is_array($porBebidaRows) && count($porBebidaRows) > 0) {
+                $htmlPorBebida .= '<table style="width:100%;border-collapse:collapse;font-size:11px;margin-bottom:14px">';
+                $htmlPorBebida .= '<thead><tr>'
+                    . '<th style="text-align:left;border:1px solid #ddd;padding:6px">Bebida</th>'
+                    . '<th style="text-align:right;border:1px solid #ddd;padding:6px">Unidades</th>'
+                    . '</tr></thead><tbody>';
+                foreach ($porBebidaRows as $pb) {
+                    $htmlPorBebida .= '<tr>'
+                        . '<td style="border:1px solid #ddd;padding:6px">' . $this->esc($pb['nombre_producto'] ?? '') . '</td>'
+                        . '<td style="text-align:right;border:1px solid #ddd;padding:6px;font-weight:700">' . $this->esc((string)(int)($pb['unidades'] ?? 0)) . '</td>'
+                        . '</tr>';
+                }
+                $htmlPorBebida .= '</tbody></table>';
+            } else {
+                $htmlPorBebida .= '<p style="font-size:12px;color:#666;margin:0 0 14px">Sin bebidas vendidas en el periodo.</p>';
+            }
+
+            $porArrozRows = $reporte['por_arroz_yakimeshi'] ?? [];
+            $htmlPorArroz = '<h2 style="font-size:14px;margin:16px 0 8px">Arroz Yakimeshi — total '
+                . $this->esc((string)(int)($resumen['total_unidades_arroz_yakimeshi'] ?? 0))
+                . ' uds.</h2>';
+            if (is_array($porArrozRows) && count($porArrozRows) > 0) {
+                $htmlPorArroz .= '<table style="width:100%;border-collapse:collapse;font-size:11px;margin-bottom:14px">';
+                $htmlPorArroz .= '<thead><tr>'
+                    . '<th style="text-align:left;border:1px solid #ddd;padding:6px">Producto</th>'
+                    . '<th style="text-align:right;border:1px solid #ddd;padding:6px">Unidades</th>'
+                    . '</tr></thead><tbody>';
+                foreach ($porArrozRows as $pa) {
+                    $htmlPorArroz .= '<tr>'
+                        . '<td style="border:1px solid #ddd;padding:6px">' . $this->esc($pa['nombre_producto'] ?? '') . '</td>'
+                        . '<td style="text-align:right;border:1px solid #ddd;padding:6px;font-weight:700">' . $this->esc((string)(int)($pa['unidades'] ?? 0)) . '</td>'
+                        . '</tr>';
+                }
+                $htmlPorArroz .= '</tbody></table>';
+            } else {
+                $htmlPorArroz .= '<p style="font-size:12px;color:#666;margin:0 0 14px">Sin Arroz Yakimeshi vendido en el periodo.</p>';
+            }
+
             $htmlPedidos = '';
             foreach ($pedidos as $p) {
                 $lineas = $p['lineas'] ?? [];
@@ -213,6 +256,9 @@ class ExportCorteCajaPdfController {
       <div class="sumItem"><div class="k">Pedidos</div><div class="v">' . $this->esc((int)($resumen['num_pedidos'] ?? 0)) . '</div></div>
       <div class="sumItem"><div class="k">Makis vendidos (uds.)</div><div class="v">' . $this->esc((int)($resumen['total_unidades_makis'] ?? 0)) . '</div></div>
       <div class="sumItem"><div class="k">Postres vendidos (uds.)</div><div class="v">' . $this->esc((int)($resumen['total_unidades_postres'] ?? 0)) . '</div></div>
+      <div class="sumItem"><div class="k">Bebidas vendidas (uds.)</div><div class="v">' . $this->esc((int)($resumen['total_unidades_bebidas'] ?? 0)) . '</div></div>
+      <div class="sumItem"><div class="k">Kushiagues de Queso (uds.)</div><div class="v">' . $this->esc((int)($resumen['total_unidades_kushiagues_queso'] ?? 0)) . '</div></div>
+      <div class="sumItem"><div class="k">Arroz Yakimeshi (uds.)</div><div class="v">' . $this->esc((int)($resumen['total_unidades_arroz_yakimeshi'] ?? 0)) . '</div></div>
       <div class="sumItem"><div class="k">Productos con res/pollo (uds.)</div><div class="v">' . $this->esc((int)($resumen['total_unidades_res_pollo_doble'] ?? 0)) . '</div></div>
       <div class="sumItem"><div class="k">…solo Res (uds.)</div><div class="v">' . $this->esc((int)($resumen['total_unidades_res'] ?? 0)) . '</div></div>
       <div class="sumItem"><div class="k">…solo Pollo (uds.)</div><div class="v">' . $this->esc((int)($resumen['total_unidades_pollo'] ?? 0)) . '</div></div>
@@ -226,6 +272,8 @@ class ExportCorteCajaPdfController {
     </div>
   </div>
 
+  ' . $htmlPorBebida . '
+  ' . $htmlPorArroz . '
   ' . $htmlPorRep . '
 
   <div class="content">

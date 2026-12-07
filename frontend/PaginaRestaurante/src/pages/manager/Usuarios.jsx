@@ -1,6 +1,7 @@
 import { useState, useEffect, useMemo } from 'react';
 import styles from '../../assets/css/ManagerDashboard.module.css';
 import Table from '../../components/Table';
+import { useAvisoSistema } from '../../components/AvisoSistema';
 import { 
   fetchUsuarios, 
   createUsuario, 
@@ -9,6 +10,7 @@ import {
 import { PlusIcon, PencilIcon } from '@heroicons/react/24/outline';
 
 const Usuarios = () => {
+  const { avisar, avisoModal } = useAvisoSistema();
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [usuarios, setUsuarios] = useState([]);
@@ -136,11 +138,11 @@ const Usuarios = () => {
         await updateUsuario(editingUsuario.id_colaborador, data);
       } else {
         if (!formData.contrasena) {
-          alert('La contraseña es requerida para nuevos usuarios');
+          void avisar('La contraseña es requerida para nuevos usuarios');
           return;
         }
         if (!formData.posicion?.trim()) {
-          alert('La posición es requerida para nuevos usuarios');
+          void avisar('La posición es requerida para nuevos usuarios');
           return;
         }
         await createUsuario(data);
@@ -160,12 +162,13 @@ const Usuarios = () => {
       });
       await loadData();
     } catch (err) {
-      alert(err?.message || 'Error al guardar usuario');
+      void avisar(err?.message || 'Error al guardar usuario');
     }
   };
 
   return (
     <div className={styles.dashboard}>
+      {avisoModal}
       <div
         style={{
           display: 'flex',
@@ -301,11 +304,10 @@ const Usuarios = () => {
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px', marginBottom: '16px' }}>
                 <div>
                   <label style={{ display: 'block', marginBottom: '8px', fontWeight: '600' }}>
-                    RFC *
+                    RFC (opcional)
                   </label>
                   <input
                     type="text"
-                    required
                     value={formData.rfc}
                     onChange={(e) => setFormData({ ...formData, rfc: e.target.value.toUpperCase() })}
                     style={{
@@ -318,11 +320,10 @@ const Usuarios = () => {
                 </div>
                 <div>
                   <label style={{ display: 'block', marginBottom: '8px', fontWeight: '600' }}>
-                    CURP *
+                    CURP (opcional)
                   </label>
                   <input
                     type="text"
-                    required
                     value={formData.curp}
                     onChange={(e) => setFormData({ ...formData, curp: e.target.value.toUpperCase() })}
                     style={{

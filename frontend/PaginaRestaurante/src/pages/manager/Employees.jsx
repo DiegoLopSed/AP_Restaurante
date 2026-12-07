@@ -39,7 +39,7 @@ const ManagerEmployees = () => {
         setEmployeesData(normalized);
       } catch (err) {
         if (!isMounted) return;
-        setError(err?.message || 'Error al cargar empleados');
+        setError(err?.message || 'Error al cargar colaboradores');
         setEmployeesData([]);
       } finally {
         if (!isMounted) return;
@@ -56,7 +56,7 @@ const ManagerEmployees = () => {
 
   return (
     <div className={styles.dashboard}>
-      <h1 className={styles.greeting}>Gestión de Empleados</h1>
+      <h1 className={styles.greeting}>Gestión de Colaboradores</h1>
       <div className={styles.contentSection}>
         {error && (
           <p style={{ color: '#b91c1c', marginBottom: 12 }} role="alert">
@@ -66,7 +66,7 @@ const ManagerEmployees = () => {
         <Table 
           columns={columns} 
           data={employeesData}
-          emptyMessage={loading ? 'Cargando empleados...' : 'No hay empleados registrados'}
+          emptyMessage={loading ? 'Cargando colaboradores...' : 'No hay colaboradores registrados'}
         />
       </div>
     </div>

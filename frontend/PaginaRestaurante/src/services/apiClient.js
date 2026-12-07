@@ -1,18 +1,10 @@
+import { getBackendApiBase } from '../lib/publicPath';
+
 const DEFAULT_TIMEOUT_MS = 15000;
 
 function resolveApiBase() {
-  // Dev: usar el proxy de Vite (/api -> Apache/XAMPP)
-  if (import.meta.env.DEV) return '/api';
-
-  // Prod: derivar desde BASE_URL cuando sea posible (ej: /AP_Restaurante/public/app/)
-  const baseUrl = import.meta.env.BASE_URL || '/';
-  const normalized = baseUrl.endsWith('/') ? baseUrl : `${baseUrl}/`;
-
-  // Reemplazar el último segmento "app/" por "backend/api/"
-  if (normalized.endsWith('app/')) return normalized.replace(/app\/$/, 'backend/api');
-
-  // Fallback (por si cambian la estructura)
-  return '/AP_Restaurante/backend/api';
+  const raw = getBackendApiBase();
+  return raw.endsWith('/') ? raw.slice(0, -1) : raw;
 }
 
 async function request(path, { method = 'GET', headers, body, timeoutMs = DEFAULT_TIMEOUT_MS } = {}) {

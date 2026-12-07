@@ -1,6 +1,7 @@
 import { useState, useEffect, useMemo } from 'react';
 import styles from '../../assets/css/ManagerDashboard.module.css';
 import Table from '../../components/Table';
+import { useAvisoSistema } from '../../components/AvisoSistema';
 import { 
   fetchInsumos, 
   createInsumo, 
@@ -11,6 +12,7 @@ import { fetchCategorias } from '../../services/categorias';
 import { PlusIcon, PencilIcon, TrashIcon } from '@heroicons/react/24/outline';
 
 const Insumos = () => {
+  const { avisar, confirmar, avisoModal } = useAvisoSistema();
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [insumos, setInsumos] = useState([]);
@@ -88,7 +90,7 @@ const Insumos = () => {
     try {
       const [insumosData, categoriasData] = await Promise.all([
         fetchInsumos(),
-        fetchCategorias()
+        fetchCategorias({ tipo: 'insumo' }),
       ]);
       setInsumos(insumosData);
       setCategorias(categoriasData);
@@ -111,14 +113,18 @@ const Insumos = () => {
   };
 
   const handleDelete = async (id) => {
-    if (!window.confirm('¿Está seguro de que desea eliminar este insumo?')) {
+    if (!(await confirmar('¿Está seguro de que desea eliminar este insumo?', {
+      titulo: 'Eliminar insumo',
+      confirmarTexto: 'Eliminar',
+      tono: 'peligro',
+    }))) {
       return;
     }
     try {
       await deleteInsumo(id);
       await loadData();
     } catch (err) {
-      alert(err?.message || 'Error al eliminar insumo');
+      void avisar(err?.message || 'Error al eliminar insumo');
     }
   };
 
@@ -143,12 +149,13 @@ const Insumos = () => {
       setFormData({ nombre: '', id_categoria: '', stock: 0, fecha_ultimo_pedido: '' });
       await loadData();
     } catch (err) {
-      alert(err?.message || 'Error al guardar insumo');
+      void avisar(err?.message || 'Error al guardar insumo');
     }
   };
 
   return (
     <div className={styles.dashboard}>
+      {avisoModal}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '24px' }}>
         <h1 className={styles.greeting}>Gestión de Insumos</h1>
         <button

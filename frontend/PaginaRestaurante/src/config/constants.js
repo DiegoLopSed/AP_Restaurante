@@ -93,8 +93,8 @@ export const getPlaceholder = (type = 'PRODUCT', size = 'MEDIUM') => {
  * Constantes de texto y mensajes globales
  */
 export const APP_TEXT = {
-  BRAND_NAME: 'Titulo del negocio',
-  SITE_NAME: 'Nombre del sitio',
+  BRAND_NAME: 'Ikigai Sushi',
+  SITE_NAME: 'Ikigai Sushi',
   DEFAULT_DESCRIPTION: 'Descripción del producto o servicio',
 };
 
@@ -103,6 +103,5 @@ export const APP_TEXT = {
  */
 export const APP_CONFIG = {
   API_BASE_URL: import.meta.env.VITE_API_BASE_URL || '/api',
-  BASE_PATH: import.meta.env.BASE_URL || '/AP_Restaurante/public/app/',
 };
 

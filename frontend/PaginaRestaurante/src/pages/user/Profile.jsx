@@ -12,7 +12,8 @@ const UserProfile = () => {
             <div className={styles.additionalInfoContent}>
               <div className={styles.additionalInfoLabel}>Página de perfil</div>
               <div className={styles.additionalInfoDescription}>
-                En construcción. Aquí podrás ver y editar tus datos cuando esté disponible.
+                Para cambiar tu contraseña usa el panel <strong>Contraseña</strong> en el menú lateral. Otros datos de
+                perfil estarán disponibles próximamente.
               </div>
             </div>
           </div>

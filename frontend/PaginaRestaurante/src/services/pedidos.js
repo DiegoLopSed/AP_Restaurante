@@ -18,9 +18,18 @@ export async function fetchPedidosRegistrosFinalizados() {
   return Array.isArray(res.data) ? res.data : [];
 }
 
+/** Colaboradores con es_repartidor=1 (selector de envío) */
+export async function fetchRepartidoresEnvio() {
+  const res = await apiClient.get('/repartidores.php');
+  if (!res?.success) {
+    throw new Error(res?.message || 'No se pudieron cargar los repartidores');
+  }
+  return Array.isArray(res.data) ? res.data : [];
+}
+
 // Crear un nuevo pedido sencillo
 export async function createPedido(pedidoData) {
-  // pedidoData: { nombre_cliente, nombre_mesero, id_metodo_pago? }
+  // pedidoData: { nombre_cliente, nombre_mesero, id_metodo_pago?, id_colaborador_repartidor?, costo_envio? }
   const res = await apiClient.post('/pedidos.php', pedidoData);
   if (!res?.success) {
     throw new Error(res?.message || 'No se pudo crear el pedido');
@@ -77,14 +86,89 @@ export async function removeProductoDePedido(idPedido, idProducto) {
   return res.data;
 }
 
-/** Marca el pedido como finalizado (deja de aparecer en activos) */
-export async function finalizarPedido(idPedido) {
+/** Actualiza repartidor, costo de envío y notas en pedido activo */
+export async function updatePedidoEnvio({ id_pedido, id_colaborador_repartidor, costo_envio, notas }) {
+  const res = await apiClient.patch('/pedidos.php', {
+    id_pedido,
+    accion: 'envio',
+    id_colaborador_repartidor: id_colaborador_repartidor ?? null,
+    costo_envio: costo_envio ?? 0,
+    notas: notas ?? '',
+  });
+  if (!res?.success) {
+    throw new Error(res?.message || 'No se pudo actualizar el envío');
+  }
+  return res.data;
+}
+
+/** Actualiza método de pago en pedido activo */
+export async function updatePedidoMetodoPago({ id_pedido, id_metodo_pago }) {
+  const res = await apiClient.patch('/pedidos.php', {
+    id_pedido,
+    accion: 'metodo_pago',
+    id_metodo_pago: Number(id_metodo_pago) || 1,
+  });
+  if (!res?.success) {
+    throw new Error(res?.message || 'No se pudo actualizar el método de pago');
+  }
+  return res.data;
+}
+
+/** Actualiza pagos divididos (efectivo, tarjeta, transferencia) en pedido activo */
+export async function updatePedidoPagosDivididos({ id_pedido, pagos }) {
+  const res = await apiClient.patch('/pedidos.php', {
+    id_pedido,
+    accion: 'pagos_divididos',
+    pagos,
+  });
+  if (!res?.success) {
+    throw new Error(res?.message || 'No se pudieron guardar los pagos divididos');
+  }
+  return res.data;
+}
+
+/** Repartidor y costo de envío en pedido ya finalizado (solo gerente; corte de caja / correcciones) */
+export async function updatePedidoEnvioFinalizado({ id_pedido, id_colaborador_repartidor, costo_envio }) {
+  const res = await apiClient.patch('/pedidos.php', {
+    id_pedido,
+    accion: 'envio_finalizado',
+    id_colaborador_repartidor: id_colaborador_repartidor ?? null,
+    costo_envio: costo_envio ?? 0,
+  });
+  if (!res?.success) {
+    throw new Error(res?.message || 'No se pudo actualizar el envío del pedido finalizado');
+  }
+  return res.data;
+}
+
+/** Marca el pedido como finalizado (deja de aparecer en activos). tiene_nota lo deja revisable en el corte. */
+export async function finalizarPedido(idPedido, { tiene_nota = false } = {}) {
   const res = await apiClient.patch('/pedidos.php', {
     id_pedido: idPedido,
     accion: 'finalizar',
+    tiene_nota: Boolean(tiene_nota),
   });
   if (!res?.success) {
     throw new Error(res?.message || 'No se pudo finalizar el pedido');
+  }
+  return res.data;
+}
+
+/** Corrige cliente, nota, productos y pago de cualquier pedido desde el corte (solo gerente). */
+export async function corregirPedidoDesdeCorte({ id_pedido, nombre_cliente, notas, id_metodo_pago, lineas }) {
+  const payload = {
+    id_pedido,
+    accion: 'corregir_corte',
+    nombre_cliente,
+    notas: notas ?? '',
+    lineas: Array.isArray(lineas) ? lineas : [],
+  };
+  if (id_metodo_pago) {
+    payload.id_metodo_pago = id_metodo_pago;
+  }
+  const res = await apiClient.patch('/pedidos.php', payload);
+  if (!res?.success) {
+    throw new Error(res?.message || 'No se pudo corregir el pedido');
   }
   return res.data;
 }

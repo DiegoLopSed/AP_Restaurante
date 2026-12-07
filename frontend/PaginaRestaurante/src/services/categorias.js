@@ -1,7 +1,13 @@
 import { apiClient } from './apiClient';
 
-export async function fetchCategorias() {
-  const res = await apiClient.get('/categorias.php');
+/**
+ * @param {object} [options]
+ * @param {'producto'|'insumo'} [options.tipo] Filtra por tipo_categoria (solo productos o solo insumos).
+ */
+export async function fetchCategorias(options = {}) {
+  const tipo = options.tipo;
+  const q = tipo ? `?tipo=${encodeURIComponent(String(tipo))}` : '';
+  const res = await apiClient.get(`/categorias.php${q}`);
   if (!res?.success) {
     throw new Error(res?.message || 'No se pudo obtener categorías');
   }

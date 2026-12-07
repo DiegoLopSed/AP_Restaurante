@@ -47,6 +47,83 @@ function escaparHtml(s) {
     .replace(/"/g, '&quot;');
 }
 
+function nombreRepartidorPedido(pedido) {
+  const nombre = String(pedido?.nombre_repartidor ?? '').trim();
+  return nombre || '—';
+}
+
+function datosEntregaPedido(pedido) {
+  const idRep = Number(pedido?.id_colaborador_repartidor ?? 0);
+  if (!idRep) {
+    return {
+      tipo: 'Pick up · recoger en local',
+      repartidor: '—',
+    };
+  }
+  const costo = Number(pedido?.costo_envio ?? 0).toFixed(2);
+  return {
+    tipo: `Envío a domicilio · $${costo}`,
+    repartidor: nombreRepartidorPedido(pedido),
+  };
+}
+
+const METODOS_PAGO_ETIQUETA = {
+  1: 'Efectivo',
+  2: 'Tarjeta',
+  3: 'Transferencia',
+};
+
+function nombreMetodoPagoPorId(id) {
+  return METODOS_PAGO_ETIQUETA[Number(id)] ?? 'Otro';
+}
+
+/**
+ * Líneas de pago para comanda: desglose si pago_dividido, si no etiqueta única.
+ * @returns {{ dividido: boolean, lineas: Array<{ label: string, monto: number|null }> }}
+ */
+export function lineasPagoParaComanda(pedido) {
+  const pagos = Array.isArray(pedido?.pagos)
+    ? pedido.pagos.filter((p) => Number(p.monto) > 0)
+    : [];
+  const dividido = Number(pedido?.pago_dividido) === 1 && pagos.length > 0;
+
+  if (dividido) {
+    return {
+      dividido: true,
+      lineas: pagos.map((p) => ({
+        label: String(p.nombre_metodo || nombreMetodoPagoPorId(p.id_metodo_pago)).trim(),
+        monto: Number(p.monto || 0),
+      })),
+    };
+  }
+
+  const nombre = pedido?.metodo_pago_nombre
+    ? String(pedido.metodo_pago_nombre).trim()
+    : nombreMetodoPagoPorId(pedido?.id_metodo_pago);
+  return {
+    dividido: false,
+    lineas: [{ label: nombre || 'Efectivo', monto: null }],
+  };
+}
+
+/**
+ * Bloque HTML de comanda del día + notas para el ticket.
+ */
+function bloqueNotasComandaHtml(pedido) {
+  const num = Number(pedido?.numero_comanda_dia ?? 0);
+  const notas = String(pedido?.notas ?? '').trim();
+  if (num <= 0 && !notas) return '';
+
+  let html = '';
+  if (num > 0) {
+    html += `<div class="comanda-dia"><strong>Comanda del día</strong> #${escaparHtml(num)}</div>`;
+  }
+  if (notas) {
+    html += `<div class="notas"><strong>Notas</strong>${escaparHtml(notas)}</div>`;
+  }
+  return html;
+}
+
 /**
  * Genera documento HTML listo para impresión (ancho orientado a ticket ~80mm).
  */
@@ -54,6 +131,8 @@ export function generarHtmlComanda({ pedido, lineas = [], nombreMesero = '', nom
   const local = nombreLocal != null && String(nombreLocal).trim() !== ''
     ? String(nombreLocal).trim()
     : getNombreEnTicket();
+  const entrega = datosEntregaPedido(pedido);
+  const htmlNotasComanda = bloqueNotasComandaHtml(pedido);
   const filas = (lineas || []).map((l) => {
     const cant = escaparHtml(l.cantidad);
     const nom = escaparHtml(l.nombre_producto);
@@ -70,11 +149,16 @@ export function generarHtmlComanda({ pedido, lineas = [], nombreMesero = '', nom
     timeStyle: 'short',
   });
 
-  const pago = pedido?.metodo_pago_nombre
-    ? escaparHtml(pedido.metodo_pago_nombre)
-    : Number(pedido?.id_metodo_pago) === 2
-      ? 'Tarjeta'
-      : 'Efectivo';
+  const pagoInfo = lineasPagoParaComanda(pedido);
+  const htmlPago = pagoInfo.dividido
+    ? `<div class="pago-titulo"><strong>Pago</strong> dividido</div>
+    ${pagoInfo.lineas
+      .map(
+        (l) =>
+          `<div class="pago-line"><span class="pago-metodo">${escaparHtml(l.label)}</span> <span class="pago-monto">$${l.monto.toFixed(2)}</span></div>`
+      )
+      .join('')}`
+    : `<div><strong>Pago</strong>${escaparHtml(pagoInfo.lineas[0]?.label || 'Efectivo')}</div>`;
 
   return `<!DOCTYPE html>
 <html lang="es">
@@ -113,6 +197,31 @@ export function generarHtmlComanda({ pedido, lineas = [], nombreMesero = '', nom
     }
     .meta div { margin: 2px 0; font-size: 11px; }
     .meta strong { display: inline-block; min-width: 72px; }
+    .pago-titulo { margin-top: 2px; }
+    .pago-line { padding-left: 4px; }
+    .pago-metodo { display: inline-block; min-width: 88px; }
+    .pago-monto { font-weight: 600; }
+    .comanda-dia {
+      margin-top: 10px;
+      padding: 6px 8px;
+      border: 2px solid #000;
+      font-size: 12px;
+      font-weight: 700;
+      text-align: center;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+    .notas {
+      margin-top: 10px;
+      padding: 6px 8px;
+      border: 1px dashed #000;
+      font-size: 11px;
+      white-space: pre-wrap;
+    }
+    .notas strong {
+      display: block;
+      margin-bottom: 4px;
+    }
     table { width: 100%; border-collapse: collapse; margin-top: 10px; }
     th {
       text-align: left;
@@ -142,9 +251,12 @@ export function generarHtmlComanda({ pedido, lineas = [], nombreMesero = '', nom
     <div><strong>Pedido</strong>#${escaparHtml(pedido?.id_pedido)}</div>
     <div><strong>Cliente</strong>${escaparHtml(pedido?.nombre_cliente)}</div>
     <div><strong>Mesero</strong>${escaparHtml(nombreMesero)}</div>
-    <div><strong>Pago</strong>${pago}</div>
+    <div><strong>Entrega</strong>${escaparHtml(entrega.tipo)}</div>
+    <div><strong>Repartidor</strong>${escaparHtml(entrega.repartidor)}</div>
+    ${htmlPago}
     <div><strong>Fecha</strong>${escaparHtml(fecha)}</div>
   </div>
+  ${htmlNotasComanda}
   <table>
     <thead>
       <tr><th>Cant.</th><th>Producto</th><th style="text-align:right">Subt.</th></tr>

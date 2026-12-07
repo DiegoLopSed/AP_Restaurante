@@ -234,24 +234,27 @@ class RegistroController {
             }
         }
 
+        // El selector de envíos filtra por es_repartidor=1; sincronizar con la posición.
+        $esRepartidor = stripos($posicion, 'repartidor') !== false ? 1 : 0;
+
         if ($contrasena !== '') {
             $passwordHash = password_hash($contrasena, PASSWORD_DEFAULT);
             $stmt = $db->prepare(
-                "UPDATE colaboradores SET nombre=?, apellido=?, rfc=?, curp=?, correo=?, telefono=?, pass=?, posicion=?
+                "UPDATE colaboradores SET nombre=?, apellido=?, rfc=?, curp=?, correo=?, telefono=?, pass=?, posicion=?, es_repartidor=?
                  WHERE id_colaborador=?"
             );
             $stmt->execute([
                 $nombre, $apellido, $rfc, $curp, strtolower($correo),
-                $telefono, $passwordHash, $posicion, $idColaborador
+                $telefono, $passwordHash, $posicion, $esRepartidor, $idColaborador
             ]);
         } else {
             $stmt = $db->prepare(
-                "UPDATE colaboradores SET nombre=?, apellido=?, rfc=?, curp=?, correo=?, telefono=?, posicion=?
+                "UPDATE colaboradores SET nombre=?, apellido=?, rfc=?, curp=?, correo=?, telefono=?, posicion=?, es_repartidor=?
                  WHERE id_colaborador=?"
             );
             $stmt->execute([
                 $nombre, $apellido, $rfc, $curp, strtolower($correo),
-                $telefono, $posicion, $idColaborador
+                $telefono, $posicion, $esRepartidor, $idColaborador
             ]);
         }
 
@@ -367,10 +370,13 @@ class RegistroController {
             throw new \Exception("El CURP ya está registrado");
         }
         
+        // El selector de envíos filtra por es_repartidor=1; sincronizar con la posición.
+        $esRepartidor = stripos($posicion, 'repartidor') !== false ? 1 : 0;
+
         // Insertar nuevo registro (solo la contraseña tiene hash, RFC y CURP se guardan directamente)
         $stmt = $db->prepare(
-            "INSERT INTO colaboradores (nombre, apellido, rfc, curp, correo, telefono, pass, posicion)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?)"
+            "INSERT INTO colaboradores (nombre, apellido, rfc, curp, correo, telefono, pass, posicion, es_repartidor)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)"
         );
 
         $stmt->execute([
@@ -381,7 +387,8 @@ class RegistroController {
             strtolower($correo),
             $telefono,
             $passwordHash,
-            $posicion
+            $posicion,
+            $esRepartidor,
         ]);
 
         $idColaborador = $db->lastInsertId();

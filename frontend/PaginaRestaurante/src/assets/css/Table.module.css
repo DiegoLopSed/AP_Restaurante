@@ -1,9 +1,8 @@
 .tableContainer {
   width: 100%;
+  max-width: 100%;
   overflow-x: auto;
   margin-top: var(--spacing-md);
-  scrollbar-width: none;
-  -ms-overflow-style: none;
 }
 
 .tableContainer::-webkit-scrollbar {
@@ -14,14 +13,18 @@
 
 .table {
   width: 100%;
+  min-width: 36rem;
   border-collapse: collapse;
-  background-color: var(--color-background);
+  background-color: var(--color-surface);
   box-shadow: var(--shadow-sm);
+  border: 1px solid var(--color-border);
+  border-radius: var(--border-radius);
+  overflow: hidden;
 }
 
 .tableHeader {
-  background-color: var(--color-secondary);
-  padding: var(--spacing-md);
+  background: linear-gradient(180deg, rgba(255, 228, 15, 0.35), rgba(255, 241, 204, 0.55));
+  padding: var(--spacing-4) var(--spacing-5);
   text-align: left;
   font-weight: 600;
   color: var(--color-text);
@@ -34,7 +37,7 @@
 }
 
 .tableRow:hover {
-  background-color: rgba(139, 69, 19, 0.05);
+  background-color: rgba(255, 127, 18, 0.08);
 }
 
 .tableRowClickable {
@@ -42,11 +45,11 @@
 }
 
 .rowSelected {
-  background-color: rgba(139, 69, 19, 0.12);
+  background-color: rgba(255, 42, 0, 0.10);
 }
 
 .rowSelected:hover {
-  background-color: rgba(139, 69, 19, 0.16);
+  background-color: rgba(255, 42, 0, 0.14);
 }
 
 .tableRow:last-child {
@@ -54,7 +57,7 @@
 }
 
 .tableCell {
-  padding: var(--spacing-md);
+  padding: var(--spacing-4) var(--spacing-5);
   color: var(--color-text);
 }
 
@@ -67,7 +70,7 @@
 @media (max-width: 768px) {
   .tableHeader,
   .tableCell {
-    padding: var(--spacing-sm);
+    padding: var(--spacing-3) var(--spacing-4);
     font-size: var(--font-size-small);
   }
 }

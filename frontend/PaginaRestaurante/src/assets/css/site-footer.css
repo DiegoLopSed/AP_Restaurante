@@ -1,0 +1,33 @@
+.siteFooter {
+  width: 100%;
+  padding: 18px 16px;
+  background:
+    radial-gradient(900px circle at 10% 20%, rgba(0, 59, 224, 0.22), transparent 55%),
+    radial-gradient(900px circle at 85% 30%, rgba(255, 228, 15, 0.20), transparent 55%),
+    linear-gradient(90deg, rgba(255, 42, 0, 0.96), rgba(255, 127, 18, 0.96), rgba(210, 20, 27, 0.96));
+  color: #fff;
+}
+
+.siteFooterInner {
+  width: min(100% - 32px, 1200px);
+  margin-inline: auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+}
+
+.siteFooterText {
+  font-size: 0.9rem;
+  line-height: 1.4;
+  opacity: 0.95;
+}
+
+.siteFooterDev {
+  font-weight: 800;
+  letter-spacing: 0.2px;
+  text-decoration: underline;
+  text-decoration-color: rgba(0, 59, 224, 0.8);
+  text-underline-offset: 3px;
+}
+
