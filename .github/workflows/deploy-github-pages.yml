@@ -2,7 +2,7 @@ name: Deploy GitHub Pages
 
 on:
   push:
-    branches: [main, master, desarrollo_app]
+    branches: [main, master, desarrollo_app, frontdeploy]
   workflow_dispatch:
 
 permissions:
