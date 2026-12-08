@@ -24,14 +24,8 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Setup Python
-        uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-
-      - name: Generate static content JSON
-        run: python ../../scripts/generate_content_json.py
-        working-directory: frontend/PaginaRestaurante
+      # El menú público ya va en public/data/content.json (versionado).
+      # No regeneramos desde *.sql en CI: esos dumps están en .gitignore.
 
       - name: Setup Node
         uses: actions/setup-node@v4
