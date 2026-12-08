@@ -1,0 +1,704 @@
+{
+  "version": 1,
+  "source": "data_information.sql",
+  "restaurant": {
+    "name": "Ikigai Sushi",
+    "tagline": "la razón de ser en cada bocado.",
+    "whatsapp": "522221627568",
+    "address": [
+      "Querétaro 10138",
+      "Popular Emiliano Zapata",
+      "72470 Heroica Puebla de Zaragoza, Pue."
+    ],
+    "mapsUrl": "https://www.google.com/maps/dir/18.9976336,-98.2345491/Ikigai+sushi,+Quer%C3%A9taro+10138,+Popular+Emiliano+Zapata,+72470+Heroica+Puebla+de+Zaragoza,+Pue./@18.9975724,-98.2370897,17z/data=!3m1!4b1!4m9!4m8!1m1!4e1!1m5!1m1!1s0x85cfb9c0fe3dd103:0x507c3a77c91bf5b7!2m2!1d-98.234477!2d18.9975112?entry=ttu",
+    "mapsEmbed": "https://www.google.com/maps?q=Ikigai%20sushi,%20Quer%C3%A9taro%2010138,%20Popular%20Emiliano%20Zapata,%2072470%20Heroica%20Puebla%20de%20Zaragoza,%20Pue.&output=embed",
+    "hours": [
+      {
+        "day": "LUNES",
+        "hours": "CERRADO"
+      },
+      {
+        "day": "MARTES",
+        "hours": "12:00 p.m. a 7:00 p.m."
+      },
+      {
+        "day": "MIÉRCOLES",
+        "hours": "12:00 p.m. a 7:00 p.m."
+      },
+      {
+        "day": "JUEVES",
+        "hours": "12:00 p.m. a 7:00 p.m."
+      },
+      {
+        "day": "VIERNES",
+        "hours": "12:00 p.m. a 7:00 p.m."
+      },
+      {
+        "day": "SÁBADO",
+        "hours": "12:00 p.m. a 7:00 p.m."
+      },
+      {
+        "day": "DOMINGO",
+        "hours": "12:00 p.m. a 7:00 p.m."
+      }
+    ],
+    "presentation": [
+      "En Japón, ikigai significa “la razón de ser”, aquello que nos impulsa a levantarnos cada día con propósito y pasión.",
+      "Así nació Ikigai Sushi: una familia unida por el deseo de ofrecer experiencias auténticas, donde cada sabor refleja dedicación, armonía y el arte de disfrutar la vida."
+    ],
+    "motto": "“Ikigai Sushi: la razón de ser en cada bocado.”"
+  },
+  "destacadosIds": [
+    1,
+    10,
+    22
+  ],
+  "categorias": [
+    {
+      "id_categoria": 1,
+      "nombre": "Empanizados",
+      "descripcion": "Makis empanizados",
+      "tipo_categoria": "producto"
+    },
+    {
+      "id_categoria": 3,
+      "nombre": "Kushiagues",
+      "descripcion": "Aperitivos empanizados al estilo kushiague",
+      "tipo_categoria": "producto"
+    },
+    {
+      "id_categoria": 5,
+      "nombre": "Frios",
+      "descripcion": "Makis sin empanizar / Frios",
+      "tipo_categoria": "producto"
+    },
+    {
+      "id_categoria": 6,
+      "nombre": "Combos Clásicos",
+      "descripcion": "Combos clásicos  empanizados",
+      "tipo_categoria": "producto"
+    },
+    {
+      "id_categoria": 7,
+      "nombre": "Combo Maki",
+      "descripcion": "Combos Makis completo",
+      "tipo_categoria": "producto"
+    },
+    {
+      "id_categoria": 8,
+      "nombre": "Postres",
+      "descripcion": "Postres fríos de la casa",
+      "tipo_categoria": "producto"
+    },
+    {
+      "id_categoria": 9,
+      "nombre": "De la casa",
+      "descripcion": "Platillos de la casa",
+      "tipo_categoria": "producto"
+    },
+    {
+      "id_categoria": 11,
+      "nombre": "Extras",
+      "descripcion": "Productos de venta extra",
+      "tipo_categoria": "producto"
+    },
+    {
+      "id_categoria": 12,
+      "nombre": "Bebidas",
+      "descripcion": "",
+      "tipo_categoria": "producto"
+    }
+  ],
+  "productos": [
+    {
+      "id_producto": 1,
+      "id_categoria": 1,
+      "categoria_nombre": "Empanizados",
+      "nombre": "Maki Tradicional",
+      "descripcion": "Maki empanizado con relleno de queso Philadelphia, aguacate, pepino y surimi",
+      "precio": 70.0,
+      "estatus": 1,
+      "imagen_url": "https://ikigaisushi-images.s3.us-east-1.amazonaws.com/productos/1/20261001-091332-c2fbcade260d.png"
+    },
+    {
+      "id_producto": 2,
+      "id_categoria": 3,
+      "categoria_nombre": "Kushiagues",
+      "nombre": "Kushiagues de Queso",
+      "descripcion": "Dados de queso manchego empanizados",
+      "precio": 80.0,
+      "estatus": 1,
+      "imagen_url": "https://ikigaisushi-images.s3.us-east-1.amazonaws.com/productos/2/20261001-092722-979f7855c312.png"
+    },
+    {
+      "id_producto": 3,
+      "id_categoria": 1,
+      "categoria_nombre": "Empanizados",
+      "nombre": "Maki de Res",
+      "descripcion": "Maki empanizado con relleno de queso Philadelphia, aguacate, filete de res y chiles toreados.",
+      "precio": 90.0,
+      "estatus": 1,
+      "imagen_url": "https://ikigaisushi-images.s3.us-east-1.amazonaws.com/productos/3/20261001-091319-4e93592ed5f4.png"
+    },
+    {
+      "id_producto": 4,
+      "id_categoria": 3,
+      "categoria_nombre": "Kushiagues",
+      "nombre": "Kushiagues de Platano",
+      "descripcion": "Trocitos de plátano macho empanizados con coco acompañados con una salsa de coco habanero.",
+      "precio": 70.0,
+      "estatus": 1,
+      "imagen_url": "https://ikigaisushi-images.s3.us-east-1.amazonaws.com/productos/4/20261001-092710-490c53ea2814.png"
+    },
+    {
+      "id_producto": 5,
+      "id_categoria": 1,
+      "categoria_nombre": "Empanizados",
+      "nombre": "Manchego",
+      "descripcion": "Maki empanizado con relleno de queso manchego, aguacate pepino y surimi.",
+      "precio": 70.0,
+      "estatus": 1,
+      "imagen_url": "https://ikigaisushi-images.s3.us-east-1.amazonaws.com/productos/5/20261001-091350-1ffe625fbe90.png"
+    },
+    {
+      "id_producto": 6,
+      "id_categoria": 1,
+      "categoria_nombre": "Empanizados",
+      "nombre": "Hawaiano",
+      "descripcion": "Maki empanizado con relleno de queso manchego, jamón y piña",
+      "precio": 70.0,
+      "estatus": 1,
+      "imagen_url": "https://ikigaisushi-images.s3.us-east-1.amazonaws.com/productos/6/20261001-091307-1dcd9033b82d.png"
+    },
+    {
+      "id_producto": 7,
+      "id_categoria": 1,
+      "categoria_nombre": "Empanizados",
+      "nombre": "Piña Coco",
+      "descripcion": "Maki empanizado con coco y relleno de queso philadelphia, piña y coco tostado",
+      "precio": 70.0,
+      "estatus": 1,
+      "imagen_url": "https://ikigaisushi-images.s3.us-east-1.amazonaws.com/productos/7/20261001-091404-ad5084287ff5.png"
+    },
+    {
+      "id_producto": 8,
+      "id_categoria": 1,
+      "categoria_nombre": "Empanizados",
+      "nombre": "Tory Maki",
+      "descripcion": "Maki empanizado con un filete de pollo y relleno con zanahoria, jícama, aguacate, pepino y queso manchego.",
+      "precio": 90.0,
+      "estatus": 1,
+      "imagen_url": "https://ikigaisushi-images.s3.us-east-1.amazonaws.com/productos/8/20261001-091416-ebe96c38ef3a.png"
+    },
+    {
+      "id_producto": 9,
+      "id_categoria": 5,
+      "categoria_nombre": "Frios",
+      "nombre": "Philadelphia",
+      "descripcion": "Maki con cama de queso philadelphia y relleno de aguacate, pepino y surimi.",
+      "precio": 70.0,
+      "estatus": 1,
+      "imagen_url": "https://ikigaisushi-images.s3.us-east-1.amazonaws.com/productos/9/20261001-090726-dd44c3626c1d.png"
+    },
+    {
+      "id_producto": 10,
+      "id_categoria": 5,
+      "categoria_nombre": "Frios",
+      "nombre": "California",
+      "descripcion": "Maki en cama de arroz con ajonjolí tostado y relleno de queso philadelphia, aguacate, pepino y surimi.",
+      "precio": 70.0,
+      "estatus": 1,
+      "imagen_url": "https://ikigaisushi-images.s3.us-east-1.amazonaws.com/productos/10/20261001-090534-997f3ab92d9e.png"
+    },
+    {
+      "id_producto": 11,
+      "id_categoria": 5,
+      "categoria_nombre": "Frios",
+      "nombre": "Maki Tampico",
+      "descripcion": "Maki en cama de arroz con ajonjolí tostado relleno con salsa tampico y queso philadelphia.",
+      "precio": 80.0,
+      "estatus": 1,
+      "imagen_url": "https://ikigaisushi-images.s3.us-east-1.amazonaws.com/productos/11/20261001-090659-9630ca190349.png"
+    },
+    {
+      "id_producto": 12,
+      "id_categoria": 5,
+      "categoria_nombre": "Frios",
+      "nombre": "Kiuri Maki",
+      "descripcion": "Maki en cama de arroz con laminas de pepino y relleno de queso philadelphia, aguacate y surimi.",
+      "precio": 70.0,
+      "estatus": 1,
+      "imagen_url": "https://ikigaisushi-images.s3.us-east-1.amazonaws.com/productos/12/20261001-090622-1c250ed9c9d6.png"
+    },
+    {
+      "id_producto": 13,
+      "id_categoria": 5,
+      "categoria_nombre": "Frios",
+      "nombre": "Maki Avocado",
+      "descripcion": "Maki en cama aguacate con salsa de anguila y relleno de queso philadelphia, pepino y surimi.",
+      "precio": 80.0,
+      "estatus": 1,
+      "imagen_url": "https://ikigaisushi-images.s3.us-east-1.amazonaws.com/productos/13/20261001-090634-6186f8518717.png"
+    },
+    {
+      "id_producto": 14,
+      "id_categoria": 5,
+      "categoria_nombre": "Frios",
+      "nombre": "Banana Maki",
+      "descripcion": "Maki en cama de plátano con salsa de anguila y relleno de queso philadelphia, plátano frito y surimi.",
+      "precio": 80.0,
+      "estatus": 1,
+      "imagen_url": "https://ikigaisushi-images.s3.us-east-1.amazonaws.com/productos/14/20261001-090518-cc3ef5b4e137.png"
+    },
+    {
+      "id_producto": 15,
+      "id_categoria": 3,
+      "categoria_nombre": "Kushiagues",
+      "nombre": "Kushiagues de Doritos",
+      "descripcion": "Queso manchego en forma de triángulos y empanizado con Doritos.",
+      "precio": 110.0,
+      "estatus": 1,
+      "imagen_url": "https://ikigaisushi-images.s3.us-east-1.amazonaws.com/productos/15/20261001-092658-d3449f031b2b.png"
+    },
+    {
+      "id_producto": 16,
+      "id_categoria": 6,
+      "categoria_nombre": "Combos Clásicos",
+      "nombre": "Combo Arroz",
+      "descripcion": "Combo con media orden de arroz yakimeshi, medio maki empanizado y 2 kushiagues de plátano.",
+      "precio": 70.0,
+      "estatus": 1,
+      "imagen_url": "https://ikigaisushi-images.s3.us-east-1.amazonaws.com/productos/16/20261001-100609-ae8d98e7c749.png"
+    },
+    {
+      "id_producto": 17,
+      "id_categoria": 6,
+      "categoria_nombre": "Combos Clásicos",
+      "nombre": "Combo Crujiente",
+      "descripcion": "Combo con medio maki empanizado y 1 kushiague de queso, plátano y cangrejo.",
+      "precio": 70.0,
+      "estatus": 1,
+      "imagen_url": "https://ikigaisushi-images.s3.us-east-1.amazonaws.com/productos/17/20261001-100620-ab9e2eb88b31.png"
+    },
+    {
+      "id_producto": 18,
+      "id_categoria": 7,
+      "categoria_nombre": "Combo Maki",
+      "nombre": "Combo Quesos",
+      "descripcion": "MEDIA ORDEN DE ARROZ YAKIMESHI ACOMPAÑADO CON 6 KUSHIAGUES DE QUESO MANCHEGO",
+      "precio": 110.0,
+      "estatus": 1,
+      "imagen_url": "https://ikigaisushi-images.s3.us-east-1.amazonaws.com/productos/18/20261001-100727-f15e6bb9659d.png"
+    },
+    {
+      "id_producto": 19,
+      "id_categoria": 7,
+      "categoria_nombre": "Combo Maki",
+      "nombre": "Combo Maki",
+      "descripcion": "MEDIA ORDEN DE ARROZ YAKIMESHI ACOMPAÑADO CON UN MAKI Y 2 KUSHIAGUES DE PLÁTANO",
+      "precio": 100.0,
+      "estatus": 1,
+      "imagen_url": "https://ikigaisushi-images.s3.us-east-1.amazonaws.com/productos/19/20261001-100639-491ab1f934da.png"
+    },
+    {
+      "id_producto": 20,
+      "id_categoria": 7,
+      "categoria_nombre": "Combo Maki",
+      "nombre": "Combo Maki con Quesos",
+      "descripcion": "MEDIA ORDEN DE ARROZ YAKIMESHI ACOMPAÑADO CON UN MAKI Y 2 KUSHIAGUES DE QUESO MANCHEGO",
+      "precio": 120.0,
+      "estatus": 1,
+      "imagen_url": "https://ikigaisushi-images.s3.us-east-1.amazonaws.com/productos/20/20261001-100701-e19e1636b631.png"
+    },
+    {
+      "id_producto": 21,
+      "id_categoria": 5,
+      "categoria_nombre": "Frios",
+      "nombre": "Philadelphia con tampico.",
+      "descripcion": "Maki philadelphia con salsa tampico.",
+      "precio": 90.0,
+      "estatus": 1,
+      "imagen_url": "https://ikigaisushi-images.s3.us-east-1.amazonaws.com/productos/49/20261001-104748-309efba58b77.png"
+    },
+    {
+      "id_producto": 22,
+      "id_categoria": 9,
+      "categoria_nombre": "De la casa",
+      "nombre": "Arroz Yakimeshi",
+      "descripcion": "Arroz frito con verduras sazonado con salsa de soja.",
+      "precio": 50.0,
+      "estatus": 1,
+      "imagen_url": "https://ikigaisushi-images.s3.us-east-1.amazonaws.com/productos/22/20261001-092803-4a4a9b1cb00f.png"
+    },
+    {
+      "id_producto": 23,
+      "id_categoria": 9,
+      "categoria_nombre": "De la casa",
+      "nombre": "Arroz Yakimeshi con Pollo",
+      "descripcion": "Arroz yakimeshi con pollo asado.",
+      "precio": 70.0,
+      "estatus": 1,
+      "imagen_url": "https://ikigaisushi-images.s3.us-east-1.amazonaws.com/productos/22/20261001-092803-4a4a9b1cb00f.png"
+    },
+    {
+      "id_producto": 24,
+      "id_categoria": 9,
+      "categoria_nombre": "De la casa",
+      "nombre": "Arroz Yakimeshi con Res",
+      "descripcion": "Arroz yakimeshi con filete de res asado.",
+      "precio": 70.0,
+      "estatus": 1,
+      "imagen_url": "https://ikigaisushi-images.s3.us-east-1.amazonaws.com/productos/22/20261001-092803-4a4a9b1cb00f.png"
+    },
+    {
+      "id_producto": 25,
+      "id_categoria": 9,
+      "categoria_nombre": "De la casa",
+      "nombre": "Espagueti Yaki-Udon",
+      "descripcion": "Pasta espagueti con salsa Udon.",
+      "precio": 50.0,
+      "estatus": 1,
+      "imagen_url": "https://ikigaisushi-images.s3.us-east-1.amazonaws.com/productos/25/20261001-100322-180530e7fd98.png"
+    },
+    {
+      "id_producto": 26,
+      "id_categoria": 9,
+      "categoria_nombre": "De la casa",
+      "nombre": "Espagueti Yaki-Udon con Pollo",
+      "descripcion": "Pasta espagueti con salsa Udon con pollo asado.",
+      "precio": 70.0,
+      "estatus": 1,
+      "imagen_url": "https://ikigaisushi-images.s3.us-east-1.amazonaws.com/productos/25/20261001-100322-180530e7fd98.png"
+    },
+    {
+      "id_producto": 27,
+      "id_categoria": 9,
+      "categoria_nombre": "De la casa",
+      "nombre": "Espagueti Yaki-Udon con Res",
+      "descripcion": "Pasta espagueti con salsa Udon con filete de res.",
+      "precio": 70.0,
+      "estatus": 1,
+      "imagen_url": "https://ikigaisushi-images.s3.us-east-1.amazonaws.com/productos/25/20261001-100322-180530e7fd98.png"
+    },
+    {
+      "id_producto": 28,
+      "id_categoria": 8,
+      "categoria_nombre": "Postres",
+      "nombre": "Pay de Limón",
+      "descripcion": "Postre de crema de limón y galleta.",
+      "precio": 35.0,
+      "estatus": 1,
+      "imagen_url": "https://ikigaisushi-images.s3.us-east-1.amazonaws.com/productos/49/20261001-104748-309efba58b77.png"
+    },
+    {
+      "id_producto": 29,
+      "id_categoria": 8,
+      "categoria_nombre": "Postres",
+      "nombre": "Pay de Zarzamora",
+      "descripcion": "Postre de crema con zarzamora.",
+      "precio": 35.0,
+      "estatus": 1,
+      "imagen_url": "https://ikigaisushi-images.s3.us-east-1.amazonaws.com/productos/49/20261001-104748-309efba58b77.png"
+    },
+    {
+      "id_producto": 30,
+      "id_categoria": 8,
+      "categoria_nombre": "Postres",
+      "nombre": "Pay de Coco",
+      "descripcion": "Postre de crema de coco y galleta.",
+      "precio": 35.0,
+      "estatus": 1,
+      "imagen_url": "https://ikigaisushi-images.s3.us-east-1.amazonaws.com/productos/49/20261001-104748-309efba58b77.png"
+    },
+    {
+      "id_producto": 31,
+      "id_categoria": 8,
+      "categoria_nombre": "Postres",
+      "nombre": "Tiramisú",
+      "descripcion": "Tiramisú de café",
+      "precio": 35.0,
+      "estatus": 1,
+      "imagen_url": "https://ikigaisushi-images.s3.us-east-1.amazonaws.com/productos/49/20261001-104748-309efba58b77.png"
+    },
+    {
+      "id_producto": 32,
+      "id_categoria": 5,
+      "categoria_nombre": "Frios",
+      "nombre": "Kani Maki",
+      "descripcion": "Maki con una cama de láminas de surimi",
+      "precio": 80.0,
+      "estatus": 1,
+      "imagen_url": "https://ikigaisushi-images.s3.us-east-1.amazonaws.com/productos/32/20261001-090605-ad6bc1d43fda.png"
+    },
+    {
+      "id_producto": 33,
+      "id_categoria": 5,
+      "categoria_nombre": "Frios",
+      "nombre": "Dinamita",
+      "descripcion": "Nori maki con salsa dinamita",
+      "precio": 80.0,
+      "estatus": 1,
+      "imagen_url": "https://ikigaisushi-images.s3.us-east-1.amazonaws.com/productos/33/20261001-090551-0bcf780152cf.png"
+    },
+    {
+      "id_producto": 34,
+      "id_categoria": 5,
+      "categoria_nombre": "Frios",
+      "nombre": "Nori Maki",
+      "descripcion": "Nori maki relleno de queso Philadelphia, aguacate, pepino y surimi.",
+      "precio": 80.0,
+      "estatus": 1,
+      "imagen_url": "https://ikigaisushi-images.s3.us-east-1.amazonaws.com/productos/49/20261001-104748-309efba58b77.png"
+    },
+    {
+      "id_producto": 35,
+      "id_categoria": 11,
+      "categoria_nombre": "Extras",
+      "nombre": "Salsa de anguila",
+      "descripcion": "",
+      "precio": 10.0,
+      "estatus": 1,
+      "imagen_url": "https://ikigaisushi-images.s3.us-east-1.amazonaws.com/productos/49/20261001-104748-309efba58b77.png"
+    },
+    {
+      "id_producto": 36,
+      "id_categoria": 11,
+      "categoria_nombre": "Extras",
+      "nombre": "Salsa de soja",
+      "descripcion": "",
+      "precio": 5.0,
+      "estatus": 1,
+      "imagen_url": "https://ikigaisushi-images.s3.us-east-1.amazonaws.com/productos/49/20261001-104748-309efba58b77.png"
+    },
+    {
+      "id_producto": 37,
+      "id_categoria": 11,
+      "categoria_nombre": "Extras",
+      "nombre": "Crema Coco Habanero",
+      "descripcion": "",
+      "precio": 10.0,
+      "estatus": 1,
+      "imagen_url": "https://ikigaisushi-images.s3.us-east-1.amazonaws.com/productos/49/20261001-104748-309efba58b77.png"
+    },
+    {
+      "id_producto": 38,
+      "id_categoria": 11,
+      "categoria_nombre": "Extras",
+      "nombre": "Chiles Toreados",
+      "descripcion": "",
+      "precio": 10.0,
+      "estatus": 1,
+      "imagen_url": "https://ikigaisushi-images.s3.us-east-1.amazonaws.com/productos/49/20261001-104748-309efba58b77.png"
+    },
+    {
+      "id_producto": 39,
+      "id_categoria": 9,
+      "categoria_nombre": "De la casa",
+      "nombre": "Arroz Yakimeshi Mixto",
+      "descripcion": "",
+      "precio": 90.0,
+      "estatus": 1,
+      "imagen_url": "https://ikigaisushi-images.s3.us-east-1.amazonaws.com/productos/22/20261001-092803-4a4a9b1cb00f.png"
+    },
+    {
+      "id_producto": 40,
+      "id_categoria": 9,
+      "categoria_nombre": "De la casa",
+      "nombre": "Espagueti Yaki-Udon Mixto",
+      "descripcion": "",
+      "precio": 90.0,
+      "estatus": 1,
+      "imagen_url": "https://ikigaisushi-images.s3.us-east-1.amazonaws.com/productos/25/20261001-100322-180530e7fd98.png"
+    },
+    {
+      "id_producto": 41,
+      "id_categoria": 3,
+      "categoria_nombre": "Kushiagues",
+      "nombre": "Kushiagues de Cangrejo",
+      "descripcion": "",
+      "precio": 90.0,
+      "estatus": 1,
+      "imagen_url": "https://ikigaisushi-images.s3.us-east-1.amazonaws.com/productos/41/20261001-092641-40434f16067e.png"
+    },
+    {
+      "id_producto": 42,
+      "id_categoria": 11,
+      "categoria_nombre": "Extras",
+      "nombre": "Orden de Tampico",
+      "descripcion": "",
+      "precio": 60.0,
+      "estatus": 1,
+      "imagen_url": "https://ikigaisushi-images.s3.us-east-1.amazonaws.com/productos/49/20261001-104748-309efba58b77.png"
+    },
+    {
+      "id_producto": 43,
+      "id_categoria": 7,
+      "categoria_nombre": "Combo Maki",
+      "nombre": "Combo Maki Especial",
+      "descripcion": "MEDIA ORDEN DE ARROZ YAKIMESHI ACOMPAÑADO CON UN MAKI Y 2 KUSHIAGUES DE PLÁTANO (MAKIS BANANA Y AVOCADO)",
+      "precio": 110.0,
+      "estatus": 1,
+      "imagen_url": "https://ikigaisushi-images.s3.us-east-1.amazonaws.com/productos/19/20261001-100639-491ab1f934da.png"
+    },
+    {
+      "id_producto": 44,
+      "id_categoria": 7,
+      "categoria_nombre": "Combo Maki",
+      "nombre": "Combo Maki Deluxe",
+      "descripcion": "MEDIA ORDEN DE ARROZ YAKIMESHI ACOMPAÑADO CON UN MAKI Y 2 KUSHIAGUES DE PLÁTANO (MAKIS TORY Y RES)",
+      "precio": 120.0,
+      "estatus": 1,
+      "imagen_url": "https://ikigaisushi-images.s3.us-east-1.amazonaws.com/productos/19/20261001-100639-491ab1f934da.png"
+    },
+    {
+      "id_producto": 45,
+      "id_categoria": 11,
+      "categoria_nombre": "Extras",
+      "nombre": "Aderezo Extra",
+      "descripcion": "",
+      "precio": 5.0,
+      "estatus": 1,
+      "imagen_url": "https://ikigaisushi-images.s3.us-east-1.amazonaws.com/productos/49/20261001-104748-309efba58b77.png"
+    },
+    {
+      "id_producto": 46,
+      "id_categoria": 7,
+      "categoria_nombre": "Combo Maki",
+      "nombre": "Combo Maki con Quesos Especial",
+      "descripcion": "MEDIA ORDEN DE ARROZ YAKIMESHI ACOMPAÑADO CON UN MAKI Y 2 KUSHIAGUES DE QUESO MANCHEGO (MAKIS BANANA Y AVOCADO)",
+      "precio": 130.0,
+      "estatus": 1,
+      "imagen_url": "https://ikigaisushi-images.s3.us-east-1.amazonaws.com/productos/20/20261001-100701-e19e1636b631.png"
+    },
+    {
+      "id_producto": 47,
+      "id_categoria": 7,
+      "categoria_nombre": "Combo Maki",
+      "nombre": "Combo Maki con Quesos Deluxe",
+      "descripcion": "MEDIA ORDEN DE ARROZ YAKIMESHI ACOMPAÑADO CON UN MAKI Y 2 KUSHIAGUES DE QUESO MANCHEGO (MAKIS TORY Y RES)",
+      "precio": 140.0,
+      "estatus": 1,
+      "imagen_url": "https://ikigaisushi-images.s3.us-east-1.amazonaws.com/productos/20/20261001-100701-e19e1636b631.png"
+    },
+    {
+      "id_producto": 48,
+      "id_categoria": 12,
+      "categoria_nombre": "Bebidas",
+      "nombre": "MOGU MOGU - FRAMBUESA CON NATA DE COCO",
+      "descripcion": "MOGU MOGU SABOR FRAMBUESA CON NATA DE COCO",
+      "precio": 30.0,
+      "estatus": 1,
+      "imagen_url": "https://ikigaisushi-images.s3.us-east-1.amazonaws.com/productos/48/20261004-124043-64d89a346f58.png"
+    },
+    {
+      "id_producto": 49,
+      "id_categoria": 12,
+      "categoria_nombre": "Bebidas",
+      "nombre": "Gumi Gumi",
+      "descripcion": "",
+      "precio": 30.0,
+      "estatus": 1,
+      "imagen_url": "https://ikigaisushi-images.s3.us-east-1.amazonaws.com/productos/49/20261001-104748-309efba58b77.png"
+    },
+    {
+      "id_producto": 51,
+      "id_categoria": 9,
+      "categoria_nombre": "De la casa",
+      "nombre": "Arroz Con Tampico",
+      "descripcion": "",
+      "precio": 80.0,
+      "estatus": 1,
+      "imagen_url": "https://ikigaisushi-images.s3.us-east-1.amazonaws.com/productos/49/20261001-104748-309efba58b77.png"
+    },
+    {
+      "id_producto": 52,
+      "id_categoria": 9,
+      "categoria_nombre": "De la casa",
+      "nombre": "Tepanyaki de pollo",
+      "descripcion": "Zanahoria, calabaza, cebolla asados con 2 milanesa de pollo asadas",
+      "precio": 160.0,
+      "estatus": 1,
+      "imagen_url": "https://ikigaisushi-images.s3.us-east-1.amazonaws.com/productos/49/20261001-104748-309efba58b77.png"
+    },
+    {
+      "id_producto": 53,
+      "id_categoria": 9,
+      "categoria_nombre": "De la casa",
+      "nombre": "Tepanyaki de res",
+      "descripcion": "Zanahoria, calabaza y cebolla asados con 2 filetes de res",
+      "precio": 160.0,
+      "estatus": 1,
+      "imagen_url": "https://ikigaisushi-images.s3.us-east-1.amazonaws.com/productos/49/20261001-104748-309efba58b77.png"
+    },
+    {
+      "id_producto": 54,
+      "id_categoria": 5,
+      "categoria_nombre": "Frios",
+      "nombre": "Philadelphia Hot",
+      "descripcion": "Philadelphia cubierto con una cama de Takis fuego",
+      "precio": 80.0,
+      "estatus": 1,
+      "imagen_url": "https://ikigaisushi-images.s3.us-east-1.amazonaws.com/productos/49/20261001-104748-309efba58b77.png"
+    },
+    {
+      "id_producto": 55,
+      "id_categoria": 12,
+      "categoria_nombre": "Bebidas",
+      "nombre": "REFRESCO JAPONÉS SHIRAKIKU - LITCHI",
+      "descripcion": "REFRESCO JAPONÉS SHIRAKIKU SABOR LITCHI",
+      "precio": 50.0,
+      "estatus": 1,
+      "imagen_url": "https://ikigaisushi-images.s3.us-east-1.amazonaws.com/productos/55/20261004-124149-d7bd0425004f.png"
+    },
+    {
+      "id_producto": 56,
+      "id_categoria": 12,
+      "categoria_nombre": "Bebidas",
+      "nombre": "MOGU MOGU - FRESA CON NATA DE COCO",
+      "descripcion": "MOGU MOGU SABOR FRESA CON NATA DE COCO",
+      "precio": 30.0,
+      "estatus": 1,
+      "imagen_url": "https://ikigaisushi-images.s3.us-east-1.amazonaws.com/productos/56/20261004-124108-d8c06e32a326.png"
+    },
+    {
+      "id_producto": 57,
+      "id_categoria": 12,
+      "categoria_nombre": "Bebidas",
+      "nombre": "MOGU MOGU - LITCHI CON NATA DE COCO",
+      "descripcion": "MOGU MOGU SABOR LITCHI CON NATA DE COCO",
+      "precio": 30.0,
+      "estatus": 1,
+      "imagen_url": "https://ikigaisushi-images.s3.us-east-1.amazonaws.com/productos/57/20261004-124135-d1485f7481c1.png"
+    },
+    {
+      "id_producto": 58,
+      "id_categoria": 12,
+      "categoria_nombre": "Bebidas",
+      "nombre": "CONCENTRADO DE CALPIS - 2 Lts.",
+      "descripcion": "CONCENTRADO DE CALPIS. RINDE 2 LITROS",
+      "precio": 50.0,
+      "estatus": 1,
+      "imagen_url": "https://ikigaisushi-images.s3.us-east-1.amazonaws.com/productos/58/20261004-123854-e4104506e612.png"
+    },
+    {
+      "id_producto": 59,
+      "id_categoria": 9,
+      "categoria_nombre": "De la casa",
+      "nombre": "EDAMAMES",
+      "descripcion": "",
+      "precio": 100.0,
+      "estatus": 1,
+      "imagen_url": ""
+    },
+    {
+      "id_producto": 60,
+      "id_categoria": 9,
+      "categoria_nombre": "De la casa",
+      "nombre": "Tepanyaki Vegetariano",
+      "descripcion": "",
+      "precio": 80.0,
+      "estatus": 1,
+      "imagen_url": ""
+    }
+  ]
+}

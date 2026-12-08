@@ -1,9 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import '../assets/css/homepage-scoped.css';
 import PublicNav, { urlWhatsAppPedido } from '../components/PublicNav';
-import { apiClient } from '../services/apiClient';
-import { fetchCategorias } from '../services/categorias';
-import { fetchProductos } from '../services/productos';
+import { useContent } from '../contexts/ContentContext';
 
 function esCategoriaExtras(nombre) {
   const normalizado = String(nombre ?? '')
@@ -15,22 +13,32 @@ function esCategoriaExtras(nombre) {
 }
 
 function urlImagenProducto(item) {
-  if (!item?.id_producto) return '';
-  if (!item.imagen_url && !item.imagen) return '';
-  return `${apiClient.resolveApiBase()}/producto_imagen_publica.php?id=${item.id_producto}`;
+  return item?.imagen_url || '';
 }
 
 export default function Menu() {
+  const { content, loading, error } = useContent();
   const [filter, setFilter] = useState('todo');
-  const [categorias, setCategorias] = useState([]);
-  const [productos, setProductos] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
   const [imagenRota, setImagenRota] = useState({});
   const [detalle, setDetalle] = useState(null);
   const [categoriasAbiertas, setCategoriasAbiertas] = useState(false);
   const cerrarDetalleRef = useRef(null);
   const filtrosRef = useRef(null);
+
+  const categorias = useMemo(
+    () =>
+      (content?.categorias || []).filter(
+        (cat) =>
+          (!cat.tipo_categoria || String(cat.tipo_categoria).toLowerCase() === 'producto') &&
+          !esCategoriaExtras(cat.nombre)
+      ),
+    [content]
+  );
+
+  const productos = useMemo(
+    () => content?.getProductosActivos?.() || [],
+    [content]
+  );
 
   useEffect(() => {
     const cerrarSiSale = (event) => {
@@ -62,36 +70,8 @@ export default function Menu() {
     };
   }, [detalle]);
 
-  useEffect(() => {
-    const loadData = async () => {
-      try {
-        setLoading(true);
-        setError('');
-        const [cats, prods] = await Promise.all([
-          fetchCategorias({ tipo: 'producto' }),
-          fetchProductos(),
-        ]);
-        setCategorias(cats);
-        // Solo productos activos
-        setProductos(prods.filter((p) => Number(p.estatus) === 1));
-      } catch (e) {
-        setError(e?.message || 'Error al cargar el menú');
-      } finally {
-        setLoading(false);
-      }
-    };
-    loadData();
-  }, []);
-
   const categoriasConTodo = useMemo(() => {
-    // Solo categorías de tipo "producto"
-    const categoriasProducto = categorias.filter(
-      (cat) =>
-        (!cat.tipo_categoria || String(cat.tipo_categoria).toLowerCase() === 'producto') &&
-        !esCategoriaExtras(cat.nombre)
-    );
-    // Normalizar estructura para que todas tengan `id` y `nombre`
-    const categoriasMapeadas = categoriasProducto.map((cat) => ({
+    const categoriasMapeadas = categorias.map((cat) => ({
       id: String(cat.id_categoria),
       nombre: cat.nombre,
     }));
@@ -143,7 +123,7 @@ export default function Menu() {
           </p>
         </div>
 
-        {error && <p className="menu-status menu-status-error">{error}</p>}
+        {error ? <p className="menu-status menu-status-error">{error}</p> : null}
 
         <div
           className="menu-filters"
@@ -293,7 +273,7 @@ export default function Menu() {
           <p className="menu-cta-text">¿Listo para pedir? Visítanos o ordena ya.</p>
           <a
             className="menu-cta-button"
-            href={urlWhatsAppPedido()}
+            href={urlWhatsAppPedido(content?.restaurant?.whatsapp)}
             target="_blank"
             rel="noopener noreferrer"
           >
@@ -304,4 +284,3 @@ export default function Menu() {
     </div>
   );
 }
-

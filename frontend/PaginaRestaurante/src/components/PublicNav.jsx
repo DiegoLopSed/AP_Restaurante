@@ -2,8 +2,9 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import '../assets/css/homepage.css';
 import logoIkigai from '../assets/img/logo-ikigai.png';
+import { useContent } from '../contexts/ContentContext';
 
-const WHATSAPP_CONTACTO = '522221627568';
+const DEFAULT_WHATSAPP = '522221627568';
 
 function saludoPorHora() {
   const hora = Number(
@@ -18,17 +19,18 @@ function saludoPorHora() {
   return 'buenas noches';
 }
 
-function urlWhatsAppContacto() {
+function buildWhatsAppUrl(phone) {
   const texto = `Hola, ${saludoPorHora()}. ¿Tienen servicio disponible el día de hoy?`;
-  return `https://wa.me/${WHATSAPP_CONTACTO}?text=${encodeURIComponent(texto)}`;
+  return `https://wa.me/${phone || DEFAULT_WHATSAPP}?text=${encodeURIComponent(texto)}`;
 }
 
-export function urlWhatsAppPedido() {
-  const texto = `Hola, ${saludoPorHora()}. ¿Tienen servicio disponible el día de hoy?`;
-  return `https://wa.me/${WHATSAPP_CONTACTO}?text=${encodeURIComponent(texto)}`;
+export function urlWhatsAppPedido(phone) {
+  return buildWhatsAppUrl(phone);
 }
 
 const PublicNav = () => {
+  const { content } = useContent();
+  const restaurant = content?.restaurant;
   const [isMenuOpen, setIsMenuOpen] = useState(false);
 
   const toggleMenu = () => {
@@ -66,7 +68,7 @@ const PublicNav = () => {
       <nav>
         <div className="logo">
           <Link to="/" onClick={handleNavClick} aria-label="Inicio">
-            <img src={logoIkigai} alt="Ikigai Sushi" />
+            <img src={logoIkigai} alt={restaurant?.name || 'Ikigai Sushi'} />
           </Link>
         </div>
         <button
@@ -95,7 +97,7 @@ const PublicNav = () => {
           </li>
           <li>
             <a
-              href={urlWhatsAppContacto()}
+              href={buildWhatsAppUrl(restaurant?.whatsapp)}
               target="_blank"
               rel="noopener noreferrer"
               onClick={handleNavClick}
@@ -103,11 +105,6 @@ const PublicNav = () => {
             >
               Contacto
             </a>
-          </li>
-          <li>
-            <Link to="/login" onClick={handleNavClick} title="Acceso para colaboradores">
-              Colaboradores
-            </Link>
           </li>
         </ul>
       </nav>
@@ -121,5 +118,3 @@ const PublicNav = () => {
 };
 
 export default PublicNav;
-
-

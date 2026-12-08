@@ -1,22 +1,10 @@
-import { Link, Navigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import PublicNav from '../../components/PublicNav';
 import logoIkigai from '../../assets/img/logo-ikigai-dark.png';
-import { useAuth } from '../../contexts/AuthContext';
 import styles from '../../assets/css/Lealtad.module.css';
 
-/** Pantalla temporal mientras se define la regla de negocio del programa. */
+/** Pantalla informativa del programa de lealtad (landing sin backend). */
 export default function LealtadProximamente() {
-  const { isAuthenticated, usuario } = useAuth();
-
-  if (isAuthenticated) {
-    if (usuario?.tipo === 'cliente') {
-      return <Navigate to="/clients/dashboard" replace />;
-    }
-    const pos = (usuario?.posicion || '').toLowerCase();
-    const path = pos.includes('gerente') || pos.includes('admin') ? '/manager/dashboard' : '/user/dashboard';
-    return <Navigate to={path} replace />;
-  }
-
   return (
     <>
       <PublicNav />
@@ -36,10 +24,10 @@ export default function LealtadProximamente() {
               Próximamente
             </h2>
             <p className={styles.subtitle}>
-              El programa de lealtad todavía no está disponible. El registro y el inicio de sesión de clientes frecuentes vuelven cuando quede lista la regla de negocio.
+              El programa de lealtad todavía no está disponible. Mientras tanto puedes consultar el menú o escribirnos por WhatsApp.
             </p>
             <p className={styles.hint}>
-              Mientras tanto puedes ver el menú o escribirnos por WhatsApp desde Contacto.
+              Visítanos o pide desde Contacto cuando quieras ordenar.
             </p>
             <Link to="/" className={styles.button} style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', textDecoration: 'none' }}>
               Volver al inicio

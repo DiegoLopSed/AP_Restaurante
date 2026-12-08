@@ -5,7 +5,9 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "generate:content": "python ../../scripts/generate_content_json.py",
     "build": "vite build",
+    "build:pages": "npm run generate:content && vite build",
     "lint": "eslint .",
     "preview": "vite preview"
   },
