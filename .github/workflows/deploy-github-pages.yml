@@ -2,11 +2,11 @@ name: Deploy GitHub Pages
 
 on:
   push:
-    branches: [main, master, desarrollo_app, frontdeploy]
+    branches: [frontdeploy]
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
   pages: write
   id-token: write
 
@@ -15,7 +15,7 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  build:
+  build-and-deploy:
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -24,8 +24,7 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      # El menú público ya va en public/data/content.json (versionado).
-      # No regeneramos desde *.sql en CI: esos dumps están en .gitignore.
+      # Menú público versionado en public/data/content.json (*.sql está en .gitignore).
 
       - name: Setup Node
         uses: actions/setup-node@v4
@@ -42,18 +41,12 @@ jobs:
         env:
           VITE_PUBLIC_BASE: /AP_Restaurante/
 
-      - name: Upload Pages artifact
-        uses: actions/upload-pages-artifact@v3
+      # Publica SOLO el dist en la rama gh-pages (Deploy from a branch → gh-pages / root).
+      - name: Publish to gh-pages branch
+        uses: peaceiris/actions-gh-pages@v4
         with:
-          path: frontend/PaginaRestaurante/dist
-
-  deploy:
-    needs: build
-    runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-    steps:
-      - name: Deploy to GitHub Pages
-        id: deployment
-        uses: actions/deploy-pages@v4
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          publish_dir: frontend/PaginaRestaurante/dist
+          publish_branch: gh-pages
+          force_orphan: true
+          enable_jekyll: false

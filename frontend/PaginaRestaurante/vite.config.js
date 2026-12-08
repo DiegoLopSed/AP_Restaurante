@@ -1,19 +1,19 @@
 import { defineConfig, loadEnv } from 'vite'
 import react from '@vitejs/plugin-react'
-import { copyFileSync, existsSync } from 'node:fs'
+import { copyFileSync, existsSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 
-/** Copia index.html → 404.html para SPA en GitHub Pages. */
-function spaFallback() {
+/** Prepara el dist para GitHub Pages (SPA fallback + .nojekyll). */
+function githubPagesExtras() {
   return {
-    name: 'spa-github-pages-fallback',
+    name: 'github-pages-extras',
     closeBundle() {
       const dist = resolve(__dirname, 'dist')
       const index = resolve(dist, 'index.html')
-      const notFound = resolve(dist, '404.html')
       if (existsSync(index)) {
-        copyFileSync(index, notFound)
+        copyFileSync(index, resolve(dist, '404.html'))
       }
+      writeFileSync(resolve(dist, '.nojekyll'), '')
     },
   }
 }
@@ -27,7 +27,7 @@ export default defineConfig(({ mode }) => {
 
   return {
     base: publicBase,
-    plugins: [react(), spaFallback()],
+    plugins: [react(), githubPagesExtras()],
     server: {
       strictPort: true,
     },
