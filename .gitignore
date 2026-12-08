@@ -1,6 +1,6 @@
 # Archivo de variables de entorno (contiene información sensible)
 .env
-
+*.sql
 # Dependencias de Composer
 /vendor/
 composer.lock
@@ -19,4 +19,11 @@ Thumbs.db
 # Logs
 *.log
 
-PaginaRestaurante/node_modules/
+# Frontend landing
+frontend/PaginaRestaurante/node_modules/
+frontend/PaginaRestaurante/dist/
+frontend/PaginaRestaurante/.vite/
+
+# Dump SQL completo (sensible: hashes, clientes, ventas). El menú público va en content.json
+# Descomenta si no quieres versionar el dump:
+# data_information.sql
