@@ -7,15 +7,13 @@ on:
 
 permissions:
   contents: write
-  pages: write
-  id-token: write
 
 concurrency:
-  group: pages
+  group: pages-docs
   cancel-in-progress: true
 
 jobs:
-  build-and-deploy:
+  build-docs:
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -23,8 +21,6 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
-
-      # Menú público versionado en public/data/content.json (*.sql está en .gitignore).
 
       - name: Setup Node
         uses: actions/setup-node@v4
@@ -36,17 +32,22 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Build landing
+      - name: Build landing (dominio ikigaisushi.com.mx)
         run: npm run build
         env:
-          VITE_PUBLIC_BASE: /AP_Restaurante/
+          VITE_PUBLIC_BASE: /
 
-      # Publica SOLO el dist en la rama gh-pages (Deploy from a branch → gh-pages / root).
-      - name: Publish to gh-pages branch
-        uses: peaceiris/actions-gh-pages@v4
+      - name: Sync build into /docs
+        working-directory: .
+        run: |
+          rm -rf docs
+          mkdir -p docs
+          cp -a frontend/PaginaRestaurante/dist/. docs/
+          echo "ikigaisushi.com.mx" > docs/CNAME
+
+      - name: Commit docs for branch Pages deploy
+        uses: stefanzweifel/git-auto-commit-action@v5
         with:
-          github_token: ${{ secrets.GITHUB_TOKEN }}
-          publish_dir: frontend/PaginaRestaurante/dist
-          publish_branch: gh-pages
-          force_orphan: true
-          enable_jekyll: false
+          commit_message: "chore: actualiza docs para deploy de ikigaisushi.com.mx"
+          file_pattern: docs/*
+          branch: frontdeploy

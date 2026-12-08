@@ -91,11 +91,6 @@ const PublicNav = () => {
             </Link>
           </li>
           <li>
-            <Link to="/lealtad" onClick={handleNavClick} title="Programa de lealtad, próximamente">
-              Lealtad
-            </Link>
-          </li>
-          <li>
             <a
               href={buildWhatsAppUrl(restaurant?.whatsapp)}
               target="_blank"
